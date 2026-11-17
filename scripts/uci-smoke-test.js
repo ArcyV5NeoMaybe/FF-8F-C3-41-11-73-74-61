@@ -49,7 +49,7 @@ async function main() {
             throw new Error(engine + ": missing " + expected + "\n" + joined);
         }
     }
-    const bestMove = outputs.find(line => /^bestmove\\s/.test(line));
+    const bestMove = outputs.find(line => /^bestmove\s/.test(line));
     if (!bestMove) throw new Error(engine + ": no bestmove after go depth 2\n" + joined);
 
     console.log(engine + " UCI OK — " + bestMove.trim());
