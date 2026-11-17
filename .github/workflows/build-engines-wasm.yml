@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - ".github/workflows/build-engines-wasm.yml"
+      - "scripts/patch-uci-for-worker.py"
+      - "scripts/emscripten-worker.js"
 
 permissions:
   contents: read
@@ -28,6 +30,9 @@ jobs:
           git clone --depth 1 https://github.com/nmrugg/Drawfish.git upstream/Drawfish
           git clone --depth 1 https://github.com/Adam-Kulju/Patricia.git upstream/Patricia
 
+      - name: Patch UCI input for asynchronous browser workers
+        run: python3 scripts/patch-uci-for-worker.py
+
       - name: Build Drawfish WebAssembly module
         shell: bash
         run: |
@@ -37,8 +42,9 @@ jobs:
             -O3 -DNDEBUG -std=c++11 -DNO_PREFETCH -pthread \
             -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createDrawfish \
             -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1 \
-            -sPTHREAD_POOL_SIZE=4 -sEXIT_RUNTIME=0 \
+            -sPTHREAD_POOL_SIZE=4 -sASYNCIFY=1 -sEXIT_RUNTIME=0 \
             -o ../../dist/drawfish.js
+          cp uci.cpp ../../dist/drawfish-uci-patched.cpp
 
       - name: Build Patricia WebAssembly module
         shell: bash
@@ -49,25 +55,35 @@ jobs:
             -I src -I src/fathom/src \
             -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createPatricia \
             -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1 \
-            -sPTHREAD_POOL_SIZE=4 -sEXIT_RUNTIME=0 \
+            -sPTHREAD_POOL_SIZE=4 -sASYNCIFY=1 -sEXIT_RUNTIME=0 \
             -o ../../dist/patricia.js
+          cp src/uci.h ../../dist/patricia-uci-patched.h
 
-      - name: Package build metadata
+      - name: Package UCI worker adapters and build metadata
         shell: bash
         run: |
+          for engine in drawfish patricia; do
+            factory="createDrawfish"
+            if [ "$engine" = "patricia" ]; then factory="createPatricia"; fi
+            sed -e "s/__WASM_BASE64__//" -e "s/__FACTORY_NAME__/$factory/" scripts/emscripten-worker.js > "dist/$engine-worker-template.js"
+          done
           cat > dist/engines.json <<'JSON'
           {
             "drawfish": {
               "name": "Drawfish",
               "upstream": "https://github.com/nmrugg/Drawfish",
               "license": "GPL-3.0",
-              "format": "emscripten-wasm"
+              "format": "emscripten-wasm-uci-worker",
+              "factory": "createDrawfish",
+              "requiresSharedArrayBuffer": true
             },
             "patricia": {
               "name": "Patricia 5.1",
               "upstream": "https://github.com/Adam-Kulju/Patricia",
               "license": "MIT",
-              "format": "emscripten-wasm"
+              "format": "emscripten-wasm-uci-worker",
+              "factory": "createPatricia",
+              "requiresSharedArrayBuffer": true
             }
           }
           JSON
