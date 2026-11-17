@@ -19,7 +19,7 @@ Both browser builds are single-threaded and do not require `SharedArrayBuffer`, 
 
 ## Validation status
 
-The engine choices and per-engine UCI settings are wired into the userscript. A successful compile is not by itself proof of a working engine: each build still needs a browser test of `uci` → `uciok`, `isready` → `readyok`, and `position` + `go depth`. Do not treat an engine as verified until those tests pass.
+The CI workflow runs a Node smoke test for each engine: UCI handshake, option setting, `isready`, a start position, and `go depth 2` with a returned `bestmove`. This verifies the compiled engine and UCI bridge. A final in-browser test on Chess.com is still needed to verify the userscript's download, Worker, and page integration.
 
 ## License notes
 
