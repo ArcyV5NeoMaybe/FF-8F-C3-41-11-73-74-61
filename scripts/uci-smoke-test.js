@@ -11,21 +11,19 @@ async function main() {
     const factoryPath = path.join(root, "dist", engine + ".js");
     const wasmPath = path.join(root, "dist", engine + ".wasm");
     const outputs = [];
-
-    global.self = global;
-    global.self.__uciQueue = [
+    const skillOption = engine === "patricia" ? "Skill_Level" : "Skill Level";
+    const commands = [
         "uci",
         "setoption name Hash value 16",
-        engine === "patricia" ? "setoption name Skill_Level value 21" : "setoption name Skill Level value 20",
+        "setoption name " + skillOption + " value " + (engine === "patricia" ? "21" : "20"),
         "ucinewgame",
         "isready",
         "position startpos",
-        "go depth 2"
+        "go depth 2",
+        "quit"
     ];
-    global.self.__uciWaiters = [];
-    global.self.addEventListener = function () {};
-    global.postMessage = function (value) { outputs.push(String(value)); };
-    global.self.postMessage = global.postMessage;
+    const input = commands.join("\n") + "\n";
+    let offset = 0;
 
     const factory = require(factoryPath);
     if (typeof factory !== "function") throw new Error(engine + ": Emscripten factory was not exported");
@@ -33,15 +31,17 @@ async function main() {
     const module = await factory({
         wasmBinary: fs.readFileSync(wasmPath),
         noInitialRun: true,
+        stdin: function () {
+            return offset < input.length ? input.charCodeAt(offset++) : null;
+        },
         print: value => outputs.push(String(value)),
         printErr: value => outputs.push("stderr: " + String(value))
     });
 
-    module.callMain([]);
-
-    const deadline = Date.now() + 15000;
-    while (Date.now() < deadline && !outputs.some(line => /^bestmove\s/.test(line))) {
-        await new Promise(resolve => setTimeout(resolve, 25));
+    try {
+        module.callMain([]);
+    } catch (error) {
+        if (!(error && error.name === "ExitStatus" && error.status === 0)) throw error;
     }
 
     const joined = outputs.join("\n");
@@ -50,11 +50,10 @@ async function main() {
             throw new Error(engine + ": missing " + expected + "\n" + joined);
         }
     }
-    const bestMove = outputs.find(line => /^bestmove\s/.test(line));
+    const bestMove = outputs.find(line => /^bestmove\\s/.test(line));
     if (!bestMove) throw new Error(engine + ": no bestmove after go depth 2\n" + joined);
 
     console.log(engine + " UCI OK — " + bestMove.trim());
-    process.exit(0);
 }
 
 main().catch(error => {
