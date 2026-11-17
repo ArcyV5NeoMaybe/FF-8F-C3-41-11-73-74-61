@@ -15,7 +15,7 @@ Patricia embeds its three NNUE network files in the Emscripten virtual filesyste
 
 ## Browser requirements
 
-Both builds use Emscripten pthreads. The browser must provide `SharedArrayBuffer` and cross-origin isolation (`crossOriginIsolated === true`). The userscript checks this before starting either engine and reports an error if the page does not meet the requirement.
+Both browser builds are single-threaded and do not require `SharedArrayBuffer`, COOP, COEP, or cross-origin isolation. Searches run synchronously inside the engine worker, so a `stop` command is handled after the current bounded search completes.
 
 ## Validation status
 
