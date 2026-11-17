@@ -177,6 +177,34 @@
             defaults: { hashMB: 16, slowMover: 100, skillLevel: 20,
                         contempt: 24, minThinkTime: 20 },
         },
+        {
+            id: "drawfish",
+            label: "Drawfish (WASM)",
+            format: "emscripten",
+            factoryName: "createDrawfish",
+            jsUrl: "https://raw.githubusercontent.com/ArcyV5NeoMaybe/-/feature/drawfish-patricia-wasm/dist/drawfish.js",
+            wasmUrl: "https://raw.githubusercontent.com/ArcyV5NeoMaybe/-/feature/drawfish-patricia-wasm/dist/drawfish.wasm",
+            cacheKey: "drawfish_worker_1",
+            maxDepth: 30,
+            hasHash: true, hasMoveOverhead: true, moveOverheadOptionName: "Move Overhead",
+            hasSlowMover: true, hasSkillLevel: true, skillOptionName: "Skill Level", skillMin: 0, skillMax: 20,
+            hasNNUE: false, hasWDL: false, hasContempt: true, hasMinThink: true,
+            defaults: { hashMB: 32, moveOverhead: 30, slowMover: 89, skillLevel: 20, contempt: 0, minThinkTime: 20 },
+        },
+        {
+            id: "patricia",
+            label: "Patricia 5.1 (WASM)",
+            format: "emscripten",
+            factoryName: "createPatricia",
+            jsUrl: "https://raw.githubusercontent.com/ArcyV5NeoMaybe/-/feature/drawfish-patricia-wasm/dist/patricia.js",
+            wasmUrl: "https://raw.githubusercontent.com/ArcyV5NeoMaybe/-/feature/drawfish-patricia-wasm/dist/patricia.wasm",
+            cacheKey: "patricia_51_worker_1",
+            maxDepth: 40,
+            hasHash: true, hasMoveOverhead: true, moveOverheadOptionName: "Move_Overhead",
+            hasSlowMover: false, hasSkillLevel: true, skillOptionName: "Skill_Level", skillMin: 1, skillMax: 21,
+            hasNNUE: false, hasWDL: false, hasContempt: false, hasMinThink: false,
+            defaults: { hashMB: 32, moveOverhead: 50, skillLevel: 21 },
+        },
     ];
 
     const getEngineById = (id) => LOCAL_ENGINES.find(e => e.id === id) || LOCAL_ENGINES[0];
@@ -765,11 +793,11 @@
         const m = getEngineById(eng || settings.localModelId);
         const cmds = ["ucinewgame"];
         if (m.hasHash)         cmds.push(`setoption name Hash value ${settings.localHashMB}`);
-        if (m.hasMoveOverhead) cmds.push(`setoption name Move Overhead value ${settings.localMoveOverhead}`);
+        if (m.hasMoveOverhead) cmds.push(`setoption name ${m.moveOverheadOptionName || "Move Overhead"} value ${settings.localMoveOverhead}`);
         if (m.hasSlowMover)    cmds.push(`setoption name Slow Mover value ${settings.localSlowMover}`);
         if (m.hasMinThink)     cmds.push(`setoption name Minimum Thinking Time value ${settings.localMinThinkTime}`);
         if (m.hasWDL)          cmds.push(`setoption name UCI_ShowWDL value ${settings.localShowWDL}`);
-        if (m.hasSkillLevel)   cmds.push(`setoption name Skill Level value ${settings.localSkillLevel}`);
+        if (m.hasSkillLevel)   cmds.push(`setoption name ${m.skillOptionName || "Skill Level"} value ${settings.localSkillLevel}`);
         if (m.hasNNUE) {
             cmds.push(`setoption name UCI_LimitStrength value ${settings.localLimitStrength}`);
             cmds.push(`setoption name UCI_Elo value ${settings.localElo}`);
@@ -798,6 +826,36 @@ self.fetch = function(url, opts) {
 };
 `;
         const blob = new Blob([patchCode + jsCode], { type: "application/javascript" });
+        return new Worker(URL.createObjectURL(blob));
+    }
+
+    function buildEmscriptenWorker(jsCode, wasmBytes, factoryName) {
+        if (!crossOriginIsolated || typeof SharedArrayBuffer === "undefined")
+            throw new Error("This WASM engine requires SharedArrayBuffer and cross-origin isolation.");
+        let bin = "";
+        for (let i = 0; i < wasmBytes.length; i += 8192)
+            bin += String.fromCharCode.apply(null, wasmBytes.subarray(i, i + 8192));
+        const wasmB64 = btoa(bin);
+        const prefix = `
+self.__uciQueue = [];
+self.__uciWaiters = [];
+self.onmessage = function(event) {
+    const value = typeof event.data === "string" ? event.data : String(event.data);
+    const waiter = self.__uciWaiters.shift();
+    if (waiter) waiter(value);
+    else self.__uciQueue.push(value);
+};
+`;
+        const suffix = `
+var __raw = atob("${wasmB64}"), __wasmBytes = new Uint8Array(__raw.length);
+for (var __i = 0; __i < __raw.length; __i++) __wasmBytes[__i] = __raw.charCodeAt(__i);
+var __factory = self["${factoryName}"];
+if (typeof __factory !== "function") postMessage("error: Emscripten factory not found: ${factoryName}");
+else __factory({ wasmBinary: __wasmBytes, print: function(line) { postMessage(String(line)); }, printErr: function(line) { postMessage("info string stderr: " + String(line)); } })
+    .then(function(module) { module.callMain([]); })
+    .catch(function(error) { postMessage("error: " + (error && error.message ? error.message : String(error))); });
+`;
+        const blob = new Blob([prefix, jsCode, suffix], { type: "application/javascript" });
         return new Worker(URL.createObjectURL(blob));
     }
 
@@ -943,7 +1001,7 @@ self.fetch = function(url, opts) {
 
                 const launch = (jsCode, wasmBytes) => {
                     try {
-                        state.localEngine = buildWasmPatchedEngine(jsCode, wasmBytes);
+                        state.localEngine = m.format === "emscripten" ? buildEmscriptenWorker(jsCode, wasmBytes, m.factoryName) : buildWasmPatchedEngine(jsCode, wasmBytes);
                         state.localEngine.onerror = onEngineWorkerError;
                         state.localEngine.onmessage = handleLocalMessage;
                         finalizeEngine(modelId);
@@ -956,7 +1014,7 @@ self.fetch = function(url, opts) {
                 // Step 1: get JS (from @resource, IndexedDB cache, or XHR)
                 const getJs = (cb) => {
                     // SF18.0.5: @resource is bundled — fastest, no network hit
-                    const bundled = GM_getResourceText("stockfish.js");
+                    const bundled = m.id === "sf18_05" ? GM_getResourceText("stockfish.js") : null;
                     if (bundled) { cb(bundled); return; }
 
                     // Try IndexedDB cache
@@ -1461,7 +1519,7 @@ self.fetch = function(url, opts) {
         // ── Model info panel ──
         const infoEl = document.getElementById("localModelInfo");
         if (infoEl) {
-            const fmtLabel = m.format === "asmjs" ? "asm.js — single JS file (no WASM)" : "WASM + JS (unpkg)";
+            const fmtLabel = m.format === "asmjs" ? "asm.js — single JS file (no WASM)" : m.format === "emscripten" ? "Emscripten WASM + UCI Worker" : "WASM + JS (unpkg)";
             const caps = [
                 m.hasNNUE         ? "NNUE" : "HCE (classical eval)",
                 m.hasSkillLevel   ? "Skill Level" : null,
