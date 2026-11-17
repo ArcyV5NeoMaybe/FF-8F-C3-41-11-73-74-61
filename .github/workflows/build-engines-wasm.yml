@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/build-engines-wasm.yml"
       - "scripts/patch-uci-for-worker.py"
+      - "scripts/patch-legacy-patricia.py"
       - "scripts/emscripten-worker.js"
       - "scripts/uci-smoke-test.js"
       - "userscript/BEST-Cheat-for-Chess.com-9.3.11.user.js"
@@ -66,6 +67,31 @@ jobs:
           cp src/uci.h ../../../dist/patricia-uci-patched.h
           cp src/nnue.h ../../../dist/patricia-nnue-patched.h
 
+      - name: Build legacy Patricia versions
+        shell: bash
+        run: |
+          for version in 5 4 3.1; do
+            dir="upstream/Patricia-$version"
+            git clone --depth 1 --branch "$version" https://github.com/Adam-Kulju/Patricia.git "$dir"
+            python3 scripts/patch-legacy-patricia.py "$dir"
+            mkdir -p dist
+            cd "$dir/engine"
+            extra_sources=""
+            embed_args=()
+            if [ "$version" = "5" ]; then
+              extra_sources="src/fathom/src/tbprobe.c"
+              embed_args=(--embed-file nets@/nets)
+            elif [ "$version" = "4" ]; then
+              embed_args=(--embed-file src/firefly.nnue@/src/firefly.nnue)
+            else
+              embed_args=(--embed-file src/abby.nnue@/src/abby.nnue)
+            fi
+            em++ src/patricia.cpp $extra_sources -O3 -DNDEBUG -std=c++20 -ffast-math -I src -I src/fathom/src -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createPatricia -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8388608 -sEXPORTED_RUNTIME_METHODS=callMain -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0 "${embed_args[@]}" -o "../../../dist/patricia-$version.js"
+            cp src/uci.h "../../../dist/patricia-$version-uci-patched.h"
+            cp src/nnue.h "../../../dist/patricia-$version-nnue-patched.h"
+            cd ../../..
+          done
+
       - name: Package UCI worker adapters and build metadata
         shell: bash
         run: |
@@ -98,11 +124,14 @@ jobs:
       - name: Validate userscript syntax
         run: node --check userscript/BEST-Cheat-for-Chess.com-9.3.11.user.js
 
-      - name: Smoke-test both UCI engines
+      - name: Smoke-test all UCI engines
         shell: bash
         run: |
           node scripts/uci-smoke-test.js drawfish
           node scripts/uci-smoke-test.js patricia
+          node scripts/uci-smoke-test.js patricia-5
+          node scripts/uci-smoke-test.js patricia-4
+          node scripts/uci-smoke-test.js patricia-3.1
 
       - name: Publish browser-loadable WASM files to the branch
         shell: bash
