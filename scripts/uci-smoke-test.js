@@ -19,8 +19,7 @@ async function main() {
         "ucinewgame",
         "isready",
         "position startpos",
-        "go depth 2",
-        "quit"
+        "go depth 2"
     ];
     const input = commands.join("\n") + "\n";
     let offset = 0;
@@ -54,6 +53,7 @@ async function main() {
     if (!bestMove) throw new Error(engine + ": no bestmove after go depth 2\n" + joined);
 
     console.log(engine + " UCI OK — " + bestMove.trim());
+    process.exit(0);
 }
 
 main().catch(error => {
