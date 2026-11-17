@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name          BEST Cheat for Chess.com (NEW Stockfish 18.0.5 to 9.0, No Anti-Ban)
+// @name          BEST Cheat for Chess.com (Stockfish + Drawfish + Patricia)
 // @namespace     http://tampermonkey.net/
 // @version       9.3.12
 // @description   Chess.com analysis userscript with Stockfish, Drawfish, and Patricia local engine options.
