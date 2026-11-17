@@ -1465,6 +1465,15 @@ else __factory({ wasmBinary: __wasmBytes, print: function(line) { postMessage(St
         set("localMoveOverhead",  settings.localMoveOverhead);
         set("localSkillLevel",    settings.localSkillLevel);
         set("localSkillLevelRange", settings.localSkillLevel);
+        const skillModel = getEngineById(settings.localModelId || "sf18_05");
+        const skillMin = skillModel.skillMin ?? 0;
+        const skillMax = skillModel.skillMax ?? 20;
+        const skillNumInput = byId("localSkillLevel");
+        const skillRangeInput = byId("localSkillLevelRange");
+        if (skillNumInput) { skillNumInput.min = skillMin; skillNumInput.max = skillMax; }
+        if (skillRangeInput) { skillRangeInput.min = skillMin; skillRangeInput.max = skillMax; }
+        const skillLabel = document.querySelector("#rowSkillLevel label");
+        if (skillLabel) skillLabel.textContent = `Skill Level (${skillMin}–${skillMax})`;
         chk("localLimitStrength", settings.localLimitStrength);
         set("localElo",           settings.localElo);
         chk("localShowWDL",       settings.localShowWDL);
@@ -2620,14 +2629,17 @@ else __factory({ wasmBinary: __wasmBytes, print: function(line) { postMessage(St
         // ── Move Overhead ──────────────────────────────────────────────────
         document.getElementById("localMoveOverhead").oninput = (e) => {
             const v = parseInt(e.target.value) || 100;
-            ms("localMoveOverhead", v); sendOpt("Move Overhead", v);
+            ms("localMoveOverhead", v); sendOpt(getEngineById(settings.localModelId).moveOverheadOptionName || "Move Overhead", v);
         };
 
         // ── Skill Level (range + number synced) ───────────────────────────
         const skillNum   = document.getElementById("localSkillLevel");
         const skillRange = document.getElementById("localSkillLevelRange");
-        const applySkill = (v) => { ms("localSkillLevel", v); sendOpt("Skill Level", v); };
-        skillNum.oninput   = (e) => { const v = Math.min(20, Math.max(0, parseInt(e.target.value)||0)); skillRange.value = v; applySkill(v); };
+        const skillModel = getEngineById(settings.localModelId);
+        const skillMin = skillModel.skillMin ?? 0;
+        const skillMax = skillModel.skillMax ?? 20;
+        const applySkill = (v) => { ms("localSkillLevel", v); sendOpt(skillModel.skillOptionName || "Skill Level", v); };
+        skillNum.oninput   = (e) => { const v = Math.min(skillMax, Math.max(skillMin, parseInt(e.target.value) || skillMin)); skillRange.value = v; applySkill(v); };
         skillRange.oninput = (e) => { skillNum.value = e.target.value; applySkill(parseInt(e.target.value)); };
 
         // ── Elo Limit ──────────────────────────────────────────────────────
