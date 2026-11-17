@@ -10,6 +10,8 @@ def replace_once(path, old, new):
 
 bridge = r'''
 #include <emscripten.h>
+#include <cstdlib>
+#include <string>
 
 EM_ASYNC_JS(char*, js_getline, (), {
     const line = await new Promise(resolve => {
@@ -21,6 +23,13 @@ EM_ASYNC_JS(char*, js_getline, (), {
     stringToUTF8(line, ptr, size);
     return ptr;
 });
+
+inline std::string js_readline() {
+    char *raw = js_getline();
+    std::string line(raw ? raw : "");
+    std::free(raw);
+    return line;
+}
 '''
 
 drawfish = Path("upstream/Drawfish/src/uci.cpp")
@@ -31,7 +40,7 @@ src = src.replace('#include <iostream>', '#include <iostream>\n' + bridge, 1)
 old = 'if (argc == 1 && !getline(cin, cmd)) // Block here waiting for input or EOF\n          cmd = "quit";'
 if src.count(old) != 1:
     raise SystemExit("Drawfish UCI input anchor changed")
-src = src.replace(old, 'if (argc == 1) cmd = js_getline();', 1)
+src = src.replace(old, 'if (argc == 1) cmd = js_readline();', 1)
 drawfish.write_text(src)
 
 patricia = Path("upstream/Patricia/engine/src/uci.h")
@@ -42,7 +51,7 @@ src = src.replace('#include <iostream>', '#include <iostream>\n' + bridge, 1)
 old = 'while (getline(std::cin, input)) {'
 if src.count(old) != 1:
     raise SystemExit("Patricia UCI input anchor changed")
-src = src.replace(old, 'while (true) {\n    input = js_getline();', 1)
+src = src.replace(old, 'while (true) {\n    input = js_readline();', 1)
 patricia.write_text(src)
 
 patricia_nnue = Path("upstream/Patricia/engine/src/nnue.h")
