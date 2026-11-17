@@ -43,6 +43,74 @@ if src.count(old) != 1:
 src = src.replace(old, 'if (argc == 1) cmd = js_readline();', 1)
 drawfish.write_text(src)
 
+replace_once("upstream/Drawfish/src/thread.cpp",
+'''Thread::Thread() {
+
+  resetCalls = exit = false;
+  maxPly = callsCnt = 0;
+  history.clear();
+  counterMoves.clear();
+  idx = Threads.size(); // Start from 0
+
+  std::unique_lock<Mutex> lk(mutex);
+  searching = true;
+  nativeThread = std::thread(&Thread::idle_loop, this);
+  sleepCondition.wait(lk, [&]{ return !searching; });
+}''',
+'''Thread::Thread() {
+  resetCalls = exit = false;
+  maxPly = callsCnt = 0;
+  history.clear();
+  counterMoves.clear();
+  idx = Threads.size();
+  searching = false;
+}''')
+replace_once("upstream/Drawfish/src/thread.cpp",
+'''Thread::~Thread() {
+
+  mutex.lock();
+  exit = true;
+  sleepCondition.notify_one();
+  mutex.unlock();
+  nativeThread.join();
+}''',
+'''Thread::~Thread() {
+}''')
+replace_once("upstream/Drawfish/src/thread.cpp",
+'''void Thread::wait_for_search_finished() {
+
+  std::unique_lock<Mutex> lk(mutex);
+  sleepCondition.wait(lk, [&]{ return !searching; });
+}''',
+'''void Thread::wait_for_search_finished() {
+}''')
+replace_once("upstream/Drawfish/src/thread.cpp",
+'''void Thread::wait(std::atomic_bool& condition) {
+
+  std::unique_lock<Mutex> lk(mutex);
+  sleepCondition.wait(lk, [&]{ return bool(condition); });
+}''',
+'''void Thread::wait(std::atomic_bool& condition) {
+  (void)condition;
+}''')
+replace_once("upstream/Drawfish/src/thread.cpp",
+'''void Thread::start_searching(bool resume) {
+
+  std::unique_lock<Mutex> lk(mutex);
+
+  if (!resume)
+      searching = true;
+
+  sleepCondition.notify_one();
+}''',
+'''void Thread::start_searching(bool resume) {
+  if (!resume)
+      search();
+}''')
+replace_once("upstream/Drawfish/src/thread.cpp",
+'''  size_t requested = Options["Threads"];''',
+'''  size_t requested = 1; // Browser build is intentionally single-threaded.''')
+
 patricia = Path("upstream/Patricia/engine/src/uci.h")
 src = patricia.read_text()
 if src.count('#include <iostream>') != 1:
@@ -53,6 +121,90 @@ if src.count(old) != 1:
     raise SystemExit("Patricia UCI input anchor changed")
 src = src.replace(old, 'while (true) {\n    input = js_readline();', 1)
 patricia.write_text(src)
+
+replace_once("upstream/Patricia/engine/src/uci.h",
+'''void run_thread(Position &position, ThreadInfo &thread_info, std::thread &s) {
+
+  // This wrapper function allows the user to call the "stop" command to stop
+  // the search immediately.
+  if (thread_info.is_human) {
+    s = std::thread(search_human, std::ref(position), std::ref(thread_info));
+  }
+
+  else {
+    s = std::thread(search_position, std::ref(position), std::ref(thread_info),
+                    std::ref(TT));
+  }
+}''',
+'''void run_thread(Position &position, ThreadInfo &thread_info, std::thread &s) {
+#ifdef __EMSCRIPTEN__
+  (void)s;
+  if (thread_info.is_human)
+    search_human(position, thread_info);
+  else
+    search_position(position, thread_info, TT);
+#else
+  if (thread_info.is_human) {
+    s = std::thread(search_human, std::ref(position), std::ref(thread_info));
+  } else {
+    s = std::thread(search_position, std::ref(position), std::ref(thread_info),
+                    std::ref(TT));
+  }
+#endif
+}''')
+
+replace_once("upstream/Patricia/engine/src/uci.h",
+'''      else if (name == "Threads") {
+
+        thread_data.terminate = true;
+
+        reset_barrier.arrive_and_wait();
+        idle_barrier.arrive_and_wait();
+
+        for (int i = 0; i < thread_data.threads.size(); i++) {
+          if (thread_data.threads[i].joinable()) {
+            thread_data.threads[i].join();
+          }
+        }
+
+        thread_data.thread_infos.clear();
+        thread_data.threads.clear();
+
+        thread_data.terminate = false;
+        thread_data.num_threads = value;
+
+        reset_barrier.reset(thread_data.num_threads);
+        idle_barrier.reset(thread_data.num_threads);
+        search_end_barrier.reset(thread_data.num_threads);
+
+        for (int i = 0; i < value - 1; i++) {
+          thread_data.thread_infos.emplace_back();
+          thread_data.threads.emplace_back(loop, i);
+        }
+      }''',
+'''      else if (name == "Threads") {
+#ifdef __EMSCRIPTEN__
+        thread_data.num_threads = 1;
+#else
+        thread_data.terminate = true;
+        reset_barrier.arrive_and_wait();
+        idle_barrier.arrive_and_wait();
+        for (int i = 0; i < thread_data.threads.size(); i++) {
+          if (thread_data.threads[i].joinable()) thread_data.threads[i].join();
+        }
+        thread_data.thread_infos.clear();
+        thread_data.threads.clear();
+        thread_data.terminate = false;
+        thread_data.num_threads = value;
+        reset_barrier.reset(thread_data.num_threads);
+        idle_barrier.reset(thread_data.num_threads);
+        search_end_barrier.reset(thread_data.num_threads);
+        for (int i = 0; i < value - 1; i++) {
+          thread_data.thread_infos.emplace_back();
+          thread_data.threads.emplace_back(loop, i);
+        }
+#endif
+      }''')
 
 patricia_nnue = Path("upstream/Patricia/engine/src/nnue.h")
 src = patricia_nnue.read_text()
