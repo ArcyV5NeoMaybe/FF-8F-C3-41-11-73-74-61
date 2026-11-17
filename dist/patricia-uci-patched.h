@@ -32,17 +32,20 @@ constexpr std::array<int, 20> skill_levels = {
     1900, 2000, 2100, 2200, 2300, 2400, 2500, 2650, 2800, 3000};
 
 void run_thread(Position &position, ThreadInfo &thread_info, std::thread &s) {
-
-  // This wrapper function allows the user to call the "stop" command to stop
-  // the search immediately.
+#ifdef __EMSCRIPTEN__
+  (void)s;
+  if (thread_info.is_human)
+    search_human(position, thread_info);
+  else
+    search_position(position, thread_info, TT);
+#else
   if (thread_info.is_human) {
     s = std::thread(search_human, std::ref(position), std::ref(thread_info));
-  }
-
-  else {
+  } else {
     s = std::thread(search_position, std::ref(position), std::ref(thread_info),
                     std::ref(TT));
   }
+#endif
 }
 
 uint64_t perft(int depth, Position &position, bool first,
@@ -295,32 +298,27 @@ void uci(ThreadInfo &thread_info, Position &position) {
       }
 
       else if (name == "Threads") {
-
+#ifdef __EMSCRIPTEN__
+        thread_data.num_threads = 1;
+#else
         thread_data.terminate = true;
-
         reset_barrier.arrive_and_wait();
         idle_barrier.arrive_and_wait();
-
         for (int i = 0; i < thread_data.threads.size(); i++) {
-          if (thread_data.threads[i].joinable()) {
-            thread_data.threads[i].join();
-          }
+          if (thread_data.threads[i].joinable()) thread_data.threads[i].join();
         }
-
         thread_data.thread_infos.clear();
         thread_data.threads.clear();
-
         thread_data.terminate = false;
         thread_data.num_threads = value;
-
         reset_barrier.reset(thread_data.num_threads);
         idle_barrier.reset(thread_data.num_threads);
         search_end_barrier.reset(thread_data.num_threads);
-
         for (int i = 0; i < value - 1; i++) {
           thread_data.thread_infos.emplace_back();
           thread_data.threads.emplace_back(loop, i);
         }
+#endif
       }
 
       else if (name == "Skill_Level") {

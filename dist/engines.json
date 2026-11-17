@@ -5,7 +5,7 @@
     "license": "GPL-3.0",
     "format": "emscripten-wasm-uci-worker",
     "factory": "createDrawfish",
-    "requiresSharedArrayBuffer": true
+    "requiresSharedArrayBuffer": false
   },
   "patricia": {
     "name": "Patricia 5.1",
@@ -13,6 +13,6 @@
     "license": "MIT",
     "format": "emscripten-wasm-uci-worker",
     "factory": "createPatricia",
-    "requiresSharedArrayBuffer": true
+    "requiresSharedArrayBuffer": false
   }
 }
