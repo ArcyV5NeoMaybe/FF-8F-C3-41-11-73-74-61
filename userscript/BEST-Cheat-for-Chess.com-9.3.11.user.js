@@ -871,7 +871,7 @@ function __runEngine(lines) {
 }
 function __handleCommand(command) {
     if (command === "uci") {
-        __runEngine(["uci", "quit"]);
+        __runEngine(["uci"]);
         return;
     }
     if (command.indexOf("setoption ") === 0) {
@@ -883,7 +883,7 @@ function __handleCommand(command) {
         return;
     }
     if (command === "isready") {
-        __runEngine(["uci"].concat(__options, ["isready", "quit"]));
+        __runEngine(["uci"].concat(__options, ["isready"]));
         return;
     }
     if (command.indexOf("position ") === 0) {
@@ -893,7 +893,7 @@ function __handleCommand(command) {
     if (command.indexOf("go") === 0) {
         var commands = ["uci"].concat(__options);
         if (__newGame) commands.push("ucinewgame");
-        commands.push(__position, command, "quit");
+        commands.push(__position, command);
         __newGame = false;
         __runEngine(commands);
         return;
