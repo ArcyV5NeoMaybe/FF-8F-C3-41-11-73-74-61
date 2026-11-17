@@ -13,22 +13,18 @@ bridge = r'''
 #include <cstdlib>
 #include <string>
 
-EM_ASYNC_JS(char*, js_getline, (), {
+EM_ASYNC_JS(void, js_getline, (char* buffer, int capacity), {
     const line = await new Promise(resolve => {
         if (self.__uciQueue.length) resolve(self.__uciQueue.shift());
         else self.__uciWaiters.push(resolve);
     });
-    const size = lengthBytesUTF8(line) + 1;
-    const ptr = _malloc(size);
-    stringToUTF8(line, ptr, size);
-    return ptr;
+    stringToUTF8(line, buffer, capacity);
 });
 
 inline std::string js_readline() {
-    char *raw = js_getline();
-    std::string line(raw ? raw : "");
-    std::free(raw);
-    return line;
+    char buffer[4096] = {};
+    js_getline(buffer, sizeof(buffer));
+    return std::string(buffer);
 }
 '''
 
