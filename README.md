@@ -23,4 +23,4 @@ The engine choices and per-engine UCI settings are wired into the userscript. A 
 
 ## License notes
 
-Drawfish is GPL-3.0. If compiled Drawfish binaries are distributed with the userscript, the corresponding source and GPL notices must remain available. Patricia is MIT-licensed; retain its license and attribution with the distributed build.
+The original license texts are included in `licenses/`. Drawfish is GPL-3.0; keep its corresponding source and build modifications available when distributing the compiled engine. Patricia is MIT-licensed; retain its license and attribution with the distributed build.
