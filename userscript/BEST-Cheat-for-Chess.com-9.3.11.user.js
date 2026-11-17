@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name          BEST Cheat for Chess.com (NEW Stockfish 18.0.5 to 9.0, No Anti-Ban)
 // @namespace     http://tampermonkey.net/
-// @version       9.3.11
-// @description   An extremely advanced Chess.com cheat menu with 7 Stockfish models (18.0.5 to 9.0), tons of powerful features, and countless customization options.
+// @version       9.3.12
+// @description   Chess.com analysis userscript with Stockfish, Drawfish, and Patricia local engine options.
 // @author        Ech0
 // @copyright     2025, Ech0
 // @license       MIT
