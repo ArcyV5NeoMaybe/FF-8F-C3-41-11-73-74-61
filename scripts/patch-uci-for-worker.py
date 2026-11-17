@@ -44,3 +44,93 @@ if src.count(old) != 1:
     raise SystemExit("Patricia UCI input anchor changed")
 src = src.replace(old, 'while (true) {\n    input = js_getline();', 1)
 patricia.write_text(src)
+
+patricia_nnue = Path("upstream/Patricia/engine/src/nnue.h")
+src = patricia_nnue.read_text()
+old = '''struct alignas(64) NNUE_Params {'''
+new = '''#ifdef __EMSCRIPTEN__
+struct NNUE_Params {
+#else
+struct alignas(64) NNUE_Params {
+#endif'''
+if src.count(old) != 1:
+    raise SystemExit("Patricia NNUE alignment anchor changed")
+src = src.replace(old, new, 1)
+
+old = '''INCBIN(nnue, "nets/fingolfin.nnue");
+INCBIN(nnue2, "nets/finarfin.nnue");
+INCBIN(nnue3, "nets/feanor.nnue");
+
+[[nodiscard]] NNUE_INLINE const NNUE_Params &get_nnue(size_t index) noexcept {
+  PATRICIA_NNUE_ASSERT(index < NUM_NETS);
+  const unsigned char *data;
+  switch (index) {
+  case 0:
+    data = g_nnueData;
+    break;
+  case 1:
+    data = g_nnue2Data;
+    break;
+  default:
+    data = g_nnue3Data;
+    break;
+  }
+  return *std::assume_aligned<64>(reinterpret_cast<const NNUE_Params *>(data));
+}'''
+new = '''#ifdef __EMSCRIPTEN__
+#include <cstdlib>
+#include <fstream>
+#include <vector>
+
+inline const std::array<std::vector<unsigned char>, NUM_NETS> &nnue_networks() {
+  static const auto networks = [] {
+    std::array<std::vector<unsigned char>, NUM_NETS> result;
+    const char *files[NUM_NETS] = {
+        "/nets/fingolfin.nnue", "/nets/finarfin.nnue", "/nets/feanor.nnue"};
+    for (size_t i = 0; i < NUM_NETS; ++i) {
+      std::ifstream file(files[i], std::ios::binary | std::ios::ate);
+      if (!file) std::abort();
+      const auto size = file.tellg();
+      if (size <= 0) std::abort();
+      result[i].resize(static_cast<size_t>(size));
+      file.seekg(0);
+      file.read(reinterpret_cast<char *>(result[i].data()), size);
+      if (!file) std::abort();
+    }
+    return result;
+  }();
+  return networks;
+}
+
+[[nodiscard]] inline const NNUE_Params &get_nnue(size_t index) noexcept {
+  PATRICIA_NNUE_ASSERT(index < NUM_NETS);
+  const auto &net = nnue_networks()[index];
+  return *reinterpret_cast<const NNUE_Params *>(net.data());
+}
+#else
+INCBIN(nnue, "nets/fingolfin.nnue");
+INCBIN(nnue2, "nets/finarfin.nnue");
+INCBIN(nnue3, "nets/feanor.nnue");
+
+[[nodiscard]] NNUE_INLINE const NNUE_Params &get_nnue(size_t index) noexcept {
+  PATRICIA_NNUE_ASSERT(index < NUM_NETS);
+  const unsigned char *data;
+  switch (index) {
+  case 0:
+    data = g_nnueData;
+    break;
+  case 1:
+    data = g_nnue2Data;
+    break;
+  default:
+    data = g_nnue3Data;
+    break;
+  }
+  return *std::assume_aligned<64>(reinterpret_cast<const NNUE_Params *>(data));
+}
+#endif'''
+if src.count(old) != 1:
+    raise SystemExit("Patricia INCBIN block changed")
+src = src.replace(old, new, 1)
+patricia_nnue.write_text(src)
+
