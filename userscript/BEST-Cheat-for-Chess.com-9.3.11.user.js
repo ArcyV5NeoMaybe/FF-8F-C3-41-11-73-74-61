@@ -828,29 +828,97 @@ self.fetch = function(url, opts) {
     }
 
     function buildEmscriptenWorker(jsCode, wasmBytes, factoryName) {
-
         let bin = "";
         for (let i = 0; i < wasmBytes.length; i += 8192)
             bin += String.fromCharCode.apply(null, wasmBytes.subarray(i, i + 8192));
         const wasmB64 = btoa(bin);
         const prefix = `
-self.__uciQueue = [];
-self.__uciWaiters = [];
+var __options = [];
+var __position = "position startpos";
+var __newGame = true;
+var __busy = false;
+var __pending = [];
+function __runEngine(lines) {
+    if (typeof __factory !== "function") {
+        postMessage("error: Emscripten factory is unavailable");
+        return;
+    }
+    var input = lines.join("\\n") + "\\n";
+    var offset = 0;
+    __busy = true;
+    __factory({
+        wasmBinary: __wasmBytes,
+        noInitialRun: true,
+        stdin: function() {
+            return offset < input.length ? input.charCodeAt(offset++) : null;
+        },
+        print: function(line) { postMessage(String(line)); },
+        printErr: function(line) { postMessage("info string stderr: " + String(line)); }
+    }).then(function(module) {
+        try {
+            module.callMain([]);
+        } catch (error) {
+            if (!(error && error.name === "ExitStatus" && error.status === 0))
+                postMessage("error: " + (error && error.message ? error.message : String(error)));
+        }
+        __busy = false;
+        __drainCommands();
+    }).catch(function(error) {
+        postMessage("error: " + (error && error.message ? error.message : String(error)));
+        __busy = false;
+        __drainCommands();
+    });
+}
+function __handleCommand(command) {
+    if (command === "uci") {
+        __runEngine(["uci", "quit"]);
+        return;
+    }
+    if (command.indexOf("setoption ") === 0) {
+        __options.push(command);
+        return;
+    }
+    if (command === "ucinewgame") {
+        __newGame = true;
+        return;
+    }
+    if (command === "isready") {
+        __runEngine(["uci"].concat(__options, ["isready", "quit"]));
+        return;
+    }
+    if (command.indexOf("position ") === 0) {
+        __position = command;
+        return;
+    }
+    if (command.indexOf("go") === 0) {
+        var commands = ["uci"].concat(__options);
+        if (__newGame) commands.push("ucinewgame");
+        commands.push(__position, command, "quit");
+        __newGame = false;
+        __runEngine(commands);
+        return;
+    }
+    if (command === "stop" || command === "ponderhit") return;
+    if (command === "quit") close();
+}
+function __drainCommands() {
+    while (!__busy && __pending.length)
+        __handleCommand(__pending.shift());
+}
 self.addEventListener("message", function(event) {
-    const value = typeof event.data === "string" ? event.data : String(event.data);
-    const waiter = self.__uciWaiters.shift();
-    if (waiter) waiter(value);
-    else self.__uciQueue.push(value);
+    var command = typeof event.data === "string" ? event.data : String(event.data);
+    if (__busy) __pending.push(command);
+    else __handleCommand(command);
 });
 `;
         const suffix = `
-var __raw = atob("${wasmB64}"), __wasmBytes = new Uint8Array(__raw.length);
-for (var __i = 0; __i < __raw.length; __i++) __wasmBytes[__i] = __raw.charCodeAt(__i);
+var __rawWasm = atob("${wasmB64}");
+var __wasmBytes = new Uint8Array(__rawWasm.length);
+for (var __i = 0; __i < __rawWasm.length; __i++)
+    __wasmBytes[__i] = __rawWasm.charCodeAt(__i);
 var __factory = self["${factoryName}"];
-if (typeof __factory !== "function") postMessage("error: Emscripten factory not found: ${factoryName}");
-else __factory({ wasmBinary: __wasmBytes, noInitialRun: true, print: function(line) { postMessage(String(line)); }, printErr: function(line) { postMessage("info string stderr: " + String(line)); } })
-    .then(function(module) { module.callMain([]); })
-    .catch(function(error) { postMessage("error: " + (error && error.message ? error.message : String(error))); });
+if (typeof __factory !== "function")
+    postMessage("error: Emscripten factory ${factoryName} not found");
 `;
         const blob = new Blob([prefix, jsCode, suffix], { type: "application/javascript" });
         return new Worker(URL.createObjectURL(blob));
