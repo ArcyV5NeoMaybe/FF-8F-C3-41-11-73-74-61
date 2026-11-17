@@ -22,8 +22,6 @@
 // @grant         GM_xmlhttpRequest
 // @resource      stockfish.js https://unpkg.com/stockfish@18.0.5/bin/stockfish-18-single.js
 // @run-at        document-idle
-// @downloadURL https://update.greasyfork.org/scripts/557044/BEST%20Cheat%20for%20Chesscom%20%28NEW%20Stockfish%201805%20to%2090%2C%20No%20Anti-Ban%29.user.js
-// @updateURL https://update.greasyfork.org/scripts/557044/BEST%20Cheat%20for%20Chesscom%20%28NEW%20Stockfish%201805%20to%2090%2C%20No%20Anti-Ban%29.meta.js
 // ==/UserScript==
 (function () {
     "use strict";
