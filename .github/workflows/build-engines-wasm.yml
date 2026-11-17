@@ -43,10 +43,10 @@ jobs:
           mkdir -p dist
           cd upstream/Drawfish/src
           em++ benchmark.cpp bitbase.cpp bitboard.cpp endgame.cpp evaluate.cpp main.cpp material.cpp misc.cpp movegen.cpp movepick.cpp pawns.cpp position.cpp psqt.cpp search.cpp thread.cpp timeman.cpp tt.cpp uci.cpp ucioption.cpp syzygy/tbprobe.cpp \
-            -O3 -DNDEBUG -std=c++11 -DNO_PREFETCH -pthread \
+            -O3 -DNDEBUG -std=c++11 -DNO_PREFETCH  \
             -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createDrawfish \
             -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1 \
-            -sPTHREAD_POOL_SIZE=4 -sASYNCIFY=1 -sEXPORTED_RUNTIME_METHODS=callMain -sEXIT_RUNTIME=0 \
+            -sASYNCIFY=1 -sEXPORTED_RUNTIME_METHODS=callMain -sEXIT_RUNTIME=0 \
             -o ../../../dist/drawfish.js
           cp uci.cpp ../../../dist/drawfish-uci-patched.cpp
 
@@ -55,11 +55,11 @@ jobs:
         run: |
           cd upstream/Patricia/engine
           em++ src/patricia.cpp src/fathom/src/tbprobe.c \
-            -O3 -DNDEBUG -std=c++20 -ffast-math -pthread \
+            -O3 -DNDEBUG -std=c++20 -ffast-math  \
             -I src -I src/fathom/src \
             -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createPatricia \
             -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1 \
-            -sPTHREAD_POOL_SIZE=4 -sASYNCIFY=1 -sEXPORTED_RUNTIME_METHODS=callMain -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0 \
+            -sASYNCIFY=1 -sEXPORTED_RUNTIME_METHODS=callMain -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0 \
             --embed-file nets@/nets -o ../../../dist/patricia.js
           cp src/uci.h ../../../dist/patricia-uci-patched.h
 
@@ -79,7 +79,7 @@ jobs:
               "license": "GPL-3.0",
               "format": "emscripten-wasm-uci-worker",
               "factory": "createDrawfish",
-              "requiresSharedArrayBuffer": true
+              "requiresSharedArrayBuffer": false
             },
             "patricia": {
               "name": "Patricia 5.1",
@@ -87,7 +87,7 @@ jobs:
               "license": "MIT",
               "format": "emscripten-wasm-uci-worker",
               "factory": "createPatricia",
-              "requiresSharedArrayBuffer": true
+              "requiresSharedArrayBuffer": false
             }
           }
           JSON
