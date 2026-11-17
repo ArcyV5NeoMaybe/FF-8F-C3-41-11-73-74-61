@@ -9,13 +9,13 @@ This repository contains the Chess.com userscript integration and a reproducible
 
 ## Build and publish
 
-Run **Actions → Build chess engines (WASM) → Run workflow**. The workflow fetches upstream source, patches the UCI input loop for browser-worker message queues, builds the WASM modules, and publishes generated files under `dist/` on the feature branch. The userscript loads the generated JS and WASM from that branch.
+Run **Actions → Build chess engines (WASM) → Run workflow**. The workflow fetches upstream source, patches the engines for single-threaded execution, builds the WASM modules, and publishes generated files under `dist/` on the feature branch. The userscript loads the generated JS and WASM from that branch.
 
-Patricia embeds its three NNUE network files in the Emscripten virtual filesystem. The worker adapter forwards UCI commands from `postMessage` into the asynchronous C++ input queue and returns engine output through `postMessage`.
+Patricia embeds its three NNUE network files in the Emscripten virtual filesystem. The worker adapter batches UCI commands into synchronous Emscripten stdin. It starts a fresh engine instance for each bounded `go` search, then returns the engine output through `postMessage`.
 
 ## Browser requirements
 
-Both browser builds are single-threaded and do not require `SharedArrayBuffer`, COOP, COEP, or cross-origin isolation. Searches run synchronously inside the engine worker, so a `stop` command is handled after the current bounded search completes.
+Both browser builds are single-threaded and do not require `SharedArrayBuffer`, COOP, COEP, or cross-origin isolation. Searches run synchronously inside the engine worker, so a `stop` command is handled after the current bounded search completes. Each `go` starts a fresh engine instance, so the transposition table does not persist between moves.
 
 ## Validation status
 
