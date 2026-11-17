@@ -40,7 +40,8 @@ async function main() {
     try {
         module.callMain([]);
     } catch (error) {
-        if (!(error && error.name === "ExitStatus" && error.status === 0)) throw error;
+        if (!(error && error.name === "ExitStatus" && error.status === 0))
+            throw new Error(String(error) + "\\nEngine output:\\n" + outputs.join("\\n"));
     }
 
     const joined = outputs.join("\n");
