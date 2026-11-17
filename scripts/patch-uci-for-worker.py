@@ -13,12 +13,13 @@ bridge = r'''
 #include <cstdlib>
 #include <string>
 
-EM_ASYNC_JS(void, js_getline, (char* buffer, int capacity), {
+EM_ASYNC_JS(int, js_getline, (char* buffer, int capacity), {
     const line = await new Promise(resolve => {
         if (self.__uciQueue.length) resolve(self.__uciQueue.shift());
         else self.__uciWaiters.push(resolve);
     });
     stringToUTF8(line, buffer, capacity);
+    return 1;
 });
 
 inline std::string js_readline() {
