@@ -7,6 +7,7 @@ on:
       - ".github/workflows/build-engines-wasm.yml"
       - "scripts/patch-uci-for-worker.py"
       - "scripts/emscripten-worker.js"
+      - "scripts/uci-smoke-test.js"
 
 permissions:
   contents: write
@@ -45,7 +46,7 @@ jobs:
           em++ benchmark.cpp bitbase.cpp bitboard.cpp endgame.cpp evaluate.cpp main.cpp material.cpp misc.cpp movegen.cpp movepick.cpp pawns.cpp position.cpp psqt.cpp search.cpp thread.cpp timeman.cpp tt.cpp uci.cpp ucioption.cpp syzygy/tbprobe.cpp \
             -O3 -DNDEBUG -std=c++11 -DNO_PREFETCH  \
             -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createDrawfish \
-            -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1 \
+            -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 \
             -sASYNCIFY=1 -sEXPORTED_RUNTIME_METHODS=callMain -sEXIT_RUNTIME=0 \
             -o ../../../dist/drawfish.js
           cp uci.cpp ../../../dist/drawfish-uci-patched.cpp
@@ -58,7 +59,7 @@ jobs:
             -O3 -DNDEBUG -std=c++20 -ffast-math  \
             -I src -I src/fathom/src \
             -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createPatricia \
-            -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1 \
+            -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 \
             -sASYNCIFY=1 -sEXPORTED_RUNTIME_METHODS=callMain -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0 \
             --embed-file nets@/nets -o ../../../dist/patricia.js
           cp src/uci.h ../../../dist/patricia-uci-patched.h
@@ -91,6 +92,12 @@ jobs:
             }
           }
           JSON
+
+      - name: Smoke-test both UCI engines
+        shell: bash
+        run: |
+          node scripts/uci-smoke-test.js drawfish
+          node scripts/uci-smoke-test.js patricia
 
       - name: Publish browser-loadable WASM files to the branch
         shell: bash
