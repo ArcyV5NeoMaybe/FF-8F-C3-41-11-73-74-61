@@ -43,8 +43,8 @@ jobs:
             -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createDrawfish \
             -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1 \
             -sPTHREAD_POOL_SIZE=4 -sASYNCIFY=1 -sEXIT_RUNTIME=0 \
-            -o ../../dist/drawfish.js
-          cp uci.cpp ../../dist/drawfish-uci-patched.cpp
+            -o ../../../dist/drawfish.js
+          cp uci.cpp ../../../dist/drawfish-uci-patched.cpp
 
       - name: Build Patricia WebAssembly module
         shell: bash
@@ -56,8 +56,8 @@ jobs:
             -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createPatricia \
             -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1 \
             -sPTHREAD_POOL_SIZE=4 -sASYNCIFY=1 -sEXIT_RUNTIME=0 \
-            -o ../../dist/patricia.js
-          cp src/uci.h ../../dist/patricia-uci-patched.h
+            -o ../../../dist/patricia.js
+          cp src/uci.h ../../../dist/patricia-uci-patched.h
 
       - name: Package UCI worker adapters and build metadata
         shell: bash
