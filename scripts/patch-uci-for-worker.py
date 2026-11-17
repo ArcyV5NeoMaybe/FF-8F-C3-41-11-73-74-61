@@ -134,3 +134,14 @@ if src.count(old) != 1:
 src = src.replace(old, new, 1)
 patricia_nnue.write_text(src)
 
+old = '''  return std::assume_aligned<64>(net.feature_v.data() + index * LAYER1_SIZE);'''
+new = '''#ifdef __EMSCRIPTEN__
+  return net.feature_v.data() + index * LAYER1_SIZE;
+#else
+  return std::assume_aligned<64>(net.feature_v.data() + index * LAYER1_SIZE);
+#endif'''
+if src.count(old) != 1:
+    raise SystemExit("Patricia NNUE feature alignment anchor changed")
+src = src.replace(old, new, 1)
+patricia_nnue.write_text(src)
+
