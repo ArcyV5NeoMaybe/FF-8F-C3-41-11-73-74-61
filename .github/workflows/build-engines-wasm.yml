@@ -49,7 +49,7 @@ jobs:
             -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 -sFORCE_FILESYSTEM=1 \
             -sEXPORTED_RUNTIME_METHODS=callMain -sEXIT_RUNTIME=0 \
             -o ../../../dist/drawfish.js
-          cp uci.cpp ../../../dist/drawfish-uci-patched.cpp
+          cp thread.cpp ../../../dist/drawfish-thread-patched.cpp
 
       - name: Build Patricia WebAssembly module
         shell: bash
@@ -63,6 +63,7 @@ jobs:
             -sEXPORTED_RUNTIME_METHODS=callMain -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0 \
             --embed-file nets@/nets -o ../../../dist/patricia.js
           cp src/uci.h ../../../dist/patricia-uci-patched.h
+          cp src/nnue.h ../../../dist/patricia-nnue-patched.h
 
       - name: Package UCI worker adapters and build metadata
         shell: bash
@@ -78,7 +79,7 @@ jobs:
               "name": "Drawfish",
               "upstream": "https://github.com/nmrugg/Drawfish",
               "license": "GPL-3.0",
-              "format": "emscripten-wasm-uci-worker",
+              "format": "single-threaded-stdin-uci-worker",
               "factory": "createDrawfish",
               "requiresSharedArrayBuffer": false
             },
