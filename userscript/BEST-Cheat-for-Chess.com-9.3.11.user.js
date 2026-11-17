@@ -837,12 +837,12 @@ self.fetch = function(url, opts) {
         const prefix = `
 self.__uciQueue = [];
 self.__uciWaiters = [];
-self.onmessage = function(event) {
+self.addEventListener("message", function(event) {
     const value = typeof event.data === "string" ? event.data : String(event.data);
     const waiter = self.__uciWaiters.shift();
     if (waiter) waiter(value);
     else self.__uciQueue.push(value);
-};
+});
 `;
         const suffix = `
 var __raw = atob("${wasmB64}"), __wasmBytes = new Uint8Array(__raw.length);
