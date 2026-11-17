@@ -3,7 +3,7 @@
     "name": "Drawfish",
     "upstream": "https://github.com/nmrugg/Drawfish",
     "license": "GPL-3.0",
-    "format": "emscripten-wasm-uci-worker",
+    "format": "single-threaded-stdin-uci-worker",
     "factory": "createDrawfish",
     "requiresSharedArrayBuffer": false
   },

@@ -2,29 +2,6 @@
 #include "human.h"
 #include "search.h"
 #include <iostream>
-
-#include <emscripten.h>
-#include <cstdlib>
-#include <string>
-
-EM_ASYNC_JS(char*, js_getline, (), {
-    const line = await new Promise(resolve => {
-        if (self.__uciQueue.length) resolve(self.__uciQueue.shift());
-        else self.__uciWaiters.push(resolve);
-    });
-    const size = lengthBytesUTF8(line) + 1;
-    const ptr = _malloc(size);
-    stringToUTF8(line, ptr, size);
-    return ptr;
-});
-
-inline std::string js_readline() {
-    char *raw = js_getline();
-    std::string line(raw ? raw : "");
-    std::free(raw);
-    return line;
-}
-
 #include <memory>
 
 constexpr std::array<int, 20> skill_levels = {
@@ -199,8 +176,7 @@ void uci(ThreadInfo &thread_info, Position &position) {
 
   std::thread s;
 
-  while (true) {
-    input = js_readline();
+  while (getline(std::cin, input)) {
 
     std::istringstream input_stream(input);
 
