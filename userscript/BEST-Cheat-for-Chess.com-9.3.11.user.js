@@ -1539,6 +1539,8 @@ if (typeof __factory !== "function")
         if (skillRangeInput) { skillRangeInput.min = skillMin; skillRangeInput.max = skillMax; }
         const skillLabel = document.querySelector("#rowSkillLevel label");
         if (skillLabel) skillLabel.textContent = `Skill Level (${skillMin}–${skillMax})`;
+        const skillHint = byId("localSkillHint");
+        if (skillHint) skillHint.textContent = `${skillMax} = full strength. Lower values intentionally weaken play.`;
         chk("localLimitStrength", settings.localLimitStrength);
         set("localElo",           settings.localElo);
         chk("localShowWDL",       settings.localShowWDL);
@@ -2456,7 +2458,7 @@ if (typeof __factory !== "function")
                                     <input type="number" id="localSkillLevel" min="0" max="20" value="${settings.localSkillLevel}" style="width:55px;">
                                 </div>
                                 <input type="range" id="localSkillLevelRange" min="0" max="20" step="1" value="${settings.localSkillLevel}" style="width:100%; margin:0;">
-                                <div style="font-size:0.72em; color:#666;">20 = full strength. Lower values intentionally weaken play.</div>
+                                <div id="localSkillHint" style="font-size:0.72em; color:#666;">20 = full strength. Lower values intentionally weaken play.</div>
                             </div>
 
                             <div id="rowLimitStrength">
@@ -2693,19 +2695,27 @@ if (typeof __factory !== "function")
 
         // ── Move Overhead ──────────────────────────────────────────────────
         document.getElementById("localMoveOverhead").oninput = (e) => {
-            const v = parseInt(e.target.value) || 100;
+            const parsed = Number.parseInt(e.target.value, 10);
+            const v = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
             ms("localMoveOverhead", v); sendOpt(getEngineById(settings.localModelId).moveOverheadOptionName || "Move Overhead", v);
         };
 
         // ── Skill Level (range + number synced) ───────────────────────────
         const skillNum   = document.getElementById("localSkillLevel");
         const skillRange = document.getElementById("localSkillLevelRange");
-        const skillModel = getEngineById(settings.localModelId);
-        const skillMin = skillModel.skillMin ?? 0;
-        const skillMax = skillModel.skillMax ?? 20;
-        const applySkill = (v) => { ms("localSkillLevel", v); sendOpt(skillModel.skillOptionName || "Skill Level", v); };
-        skillNum.oninput   = (e) => { const v = Math.min(skillMax, Math.max(skillMin, parseInt(e.target.value) || skillMin)); skillRange.value = v; applySkill(v); };
-        skillRange.oninput = (e) => { skillNum.value = e.target.value; applySkill(parseInt(e.target.value)); };
+        const applySkill = (rawValue) => {
+            const model = getEngineById(settings.localModelId);
+            const min = model.skillMin ?? 0;
+            const max = model.skillMax ?? 20;
+            const parsed = Number.parseInt(rawValue, 10);
+            const value = Math.min(max, Math.max(min, Number.isFinite(parsed) ? parsed : min));
+            skillNum.value = value;
+            skillRange.value = value;
+            ms("localSkillLevel", value);
+            sendOpt(model.skillOptionName || "Skill Level", value);
+        };
+        skillNum.oninput = (e) => applySkill(e.target.value);
+        skillRange.oninput = (e) => applySkill(e.target.value);
 
         // ── Elo Limit ──────────────────────────────────────────────────────
         const limitChk = document.getElementById("localLimitStrength");
