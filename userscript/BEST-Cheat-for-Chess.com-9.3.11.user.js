@@ -830,7 +830,7 @@ self.fetch = function(url, opts) {
     }
 
     function buildEmscriptenWorker(jsCode, wasmBytes, factoryName) {
-        if (!crossOriginIsolated || typeof SharedArrayBuffer === "undefined")
+        if (typeof crossOriginIsolated === "undefined" || !crossOriginIsolated || typeof SharedArrayBuffer === "undefined")
             throw new Error("This WASM engine requires SharedArrayBuffer and cross-origin isolation.");
         let bin = "";
         for (let i = 0; i < wasmBytes.length; i += 8192)
@@ -851,7 +851,7 @@ var __raw = atob("${wasmB64}"), __wasmBytes = new Uint8Array(__raw.length);
 for (var __i = 0; __i < __raw.length; __i++) __wasmBytes[__i] = __raw.charCodeAt(__i);
 var __factory = self["${factoryName}"];
 if (typeof __factory !== "function") postMessage("error: Emscripten factory not found: ${factoryName}");
-else __factory({ wasmBinary: __wasmBytes, print: function(line) { postMessage(String(line)); }, printErr: function(line) { postMessage("info string stderr: " + String(line)); } })
+else __factory({ wasmBinary: __wasmBytes, noInitialRun: true, print: function(line) { postMessage(String(line)); }, printErr: function(line) { postMessage("info string stderr: " + String(line)); } })
     .then(function(module) { module.callMain([]); })
     .catch(function(error) { postMessage("error: " + (error && error.message ? error.message : String(error))); });
 `;
