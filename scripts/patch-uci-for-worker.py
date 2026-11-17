@@ -1,47 +1,18 @@
 from pathlib import Path
 
+
 def replace_once(path, old, new):
-    p = Path(path)
-    source = p.read_text()
+    target = Path(path)
+    source = target.read_text()
     count = source.count(old)
     if count != 1:
         raise SystemExit(f"{path}: expected one match, found {count}: {old!r}")
-    p.write_text(source.replace(old, new, 1))
+    target.write_text(source.replace(old, new, 1))
 
-bridge = r'''
-#include <emscripten.h>
-#include <cstdlib>
-#include <string>
 
-EM_ASYNC_JS(int, js_getline, (char* buffer, int capacity), {
-    const line = await new Promise(resolve => {
-        if (self.__uciQueue.length) resolve(self.__uciQueue.shift());
-        else self.__uciWaiters.push(resolve);
-    });
-    stringToUTF8(line, buffer, capacity);
-    return 1;
-});
-
-inline std::string js_readline() {
-    char buffer[4096] = {};
-    js_getline(buffer, sizeof(buffer));
-    return std::string(buffer);
-}
-'''
-
-drawfish = Path("upstream/Drawfish/src/uci.cpp")
-src = drawfish.read_text()
-if src.count('#include <iostream>') != 1:
-    raise SystemExit("Drawfish include anchor changed")
-src = src.replace('#include <iostream>', '#include <iostream>\n' + bridge, 1)
-old = 'if (argc == 1 && !getline(cin, cmd)) // Block here waiting for input or EOF\n          cmd = "quit";'
-if src.count(old) != 1:
-    raise SystemExit("Drawfish UCI input anchor changed")
-src = src.replace(old, 'if (argc == 1) cmd = js_readline();', 1)
-drawfish.write_text(src)
-
-replace_once("upstream/Drawfish/src/thread.cpp",
-'''Thread::Thread() {
+replace_once(
+    "upstream/Drawfish/src/thread.cpp",
+    '''Thread::Thread() {
 
   resetCalls = exit = false;
   maxPly = callsCnt = 0;
@@ -54,16 +25,19 @@ replace_once("upstream/Drawfish/src/thread.cpp",
   nativeThread = std::thread(&Thread::idle_loop, this);
   sleepCondition.wait(lk, [&]{ return !searching; });
 }''',
-'''Thread::Thread() {
+    '''Thread::Thread() {
   resetCalls = exit = false;
   maxPly = callsCnt = 0;
   history.clear();
   counterMoves.clear();
   idx = Threads.size();
   searching = false;
-}''')
-replace_once("upstream/Drawfish/src/thread.cpp",
-'''Thread::~Thread() {
+}'''
+)
+
+replace_once(
+    "upstream/Drawfish/src/thread.cpp",
+    '''Thread::~Thread() {
 
   mutex.lock();
   exit = true;
@@ -71,27 +45,36 @@ replace_once("upstream/Drawfish/src/thread.cpp",
   mutex.unlock();
   nativeThread.join();
 }''',
-'''Thread::~Thread() {
-}''')
-replace_once("upstream/Drawfish/src/thread.cpp",
-'''void Thread::wait_for_search_finished() {
+    '''Thread::~Thread() {
+}'''
+)
+
+replace_once(
+    "upstream/Drawfish/src/thread.cpp",
+    '''void Thread::wait_for_search_finished() {
 
   std::unique_lock<Mutex> lk(mutex);
   sleepCondition.wait(lk, [&]{ return !searching; });
 }''',
-'''void Thread::wait_for_search_finished() {
-}''')
-replace_once("upstream/Drawfish/src/thread.cpp",
-'''void Thread::wait(std::atomic_bool& condition) {
+    '''void Thread::wait_for_search_finished() {
+}'''
+)
+
+replace_once(
+    "upstream/Drawfish/src/thread.cpp",
+    '''void Thread::wait(std::atomic_bool& condition) {
 
   std::unique_lock<Mutex> lk(mutex);
   sleepCondition.wait(lk, [&]{ return bool(condition); });
 }''',
-'''void Thread::wait(std::atomic_bool& condition) {
+    '''void Thread::wait(std::atomic_bool& condition) {
   (void)condition;
-}''')
-replace_once("upstream/Drawfish/src/thread.cpp",
-'''void Thread::start_searching(bool resume) {
+}'''
+)
+
+replace_once(
+    "upstream/Drawfish/src/thread.cpp",
+    '''void Thread::start_searching(bool resume) {
 
   std::unique_lock<Mutex> lk(mutex);
 
@@ -100,27 +83,21 @@ replace_once("upstream/Drawfish/src/thread.cpp",
 
   sleepCondition.notify_one();
 }''',
-'''void Thread::start_searching(bool resume) {
+    '''void Thread::start_searching(bool resume) {
   if (!resume)
       search();
-}''')
-replace_once("upstream/Drawfish/src/thread.cpp",
-'''  size_t requested = Options["Threads"];''',
-'''  size_t requested = 1; // Browser build is intentionally single-threaded.''')
+}'''
+)
 
-patricia = Path("upstream/Patricia/engine/src/uci.h")
-src = patricia.read_text()
-if src.count('#include <iostream>') != 1:
-    raise SystemExit("Patricia include anchor changed")
-src = src.replace('#include <iostream>', '#include <iostream>\n' + bridge, 1)
-old = 'while (getline(std::cin, input)) {'
-if src.count(old) != 1:
-    raise SystemExit("Patricia UCI input anchor changed")
-src = src.replace(old, 'while (true) {\n    input = js_readline();', 1)
-patricia.write_text(src)
+replace_once(
+    "upstream/Drawfish/src/thread.cpp",
+    '''  size_t requested = Options["Threads"];''',
+    '''  size_t requested = 1;'''
+)
 
-replace_once("upstream/Patricia/engine/src/uci.h",
-'''void run_thread(Position &position, ThreadInfo &thread_info, std::thread &s) {
+replace_once(
+    "upstream/Patricia/engine/src/uci.h",
+    '''void run_thread(Position &position, ThreadInfo &thread_info, std::thread &s) {
 
   // This wrapper function allows the user to call the "stop" command to stop
   // the search immediately.
@@ -133,7 +110,7 @@ replace_once("upstream/Patricia/engine/src/uci.h",
                     std::ref(TT));
   }
 }''',
-'''void run_thread(Position &position, ThreadInfo &thread_info, std::thread &s) {
+    '''void run_thread(Position &position, ThreadInfo &thread_info, std::thread &s) {
 #ifdef __EMSCRIPTEN__
   (void)s;
   if (thread_info.is_human)
@@ -148,10 +125,12 @@ replace_once("upstream/Patricia/engine/src/uci.h",
                     std::ref(TT));
   }
 #endif
-}''')
+}'''
+)
 
-replace_once("upstream/Patricia/engine/src/uci.h",
-'''      else if (name == "Threads") {
+replace_once(
+    "upstream/Patricia/engine/src/uci.h",
+    '''      else if (name == "Threads") {
 
         thread_data.terminate = true;
 
@@ -179,7 +158,7 @@ replace_once("upstream/Patricia/engine/src/uci.h",
           thread_data.threads.emplace_back(loop, i);
         }
       }''',
-'''      else if (name == "Threads") {
+    '''      else if (name == "Threads") {
 #ifdef __EMSCRIPTEN__
         thread_data.num_threads = 1;
 #else
@@ -201,19 +180,21 @@ replace_once("upstream/Patricia/engine/src/uci.h",
           thread_data.threads.emplace_back(loop, i);
         }
 #endif
-      }''')
+      }'''
+)
 
-patricia_nnue = Path("upstream/Patricia/engine/src/nnue.h")
-src = patricia_nnue.read_text()
+nnue_path = Path("upstream/Patricia/engine/src/nnue.h")
+source = nnue_path.read_text()
+
 old = '''struct alignas(64) NNUE_Params {'''
 new = '''#ifdef __EMSCRIPTEN__
 struct NNUE_Params {
 #else
 struct alignas(64) NNUE_Params {
 #endif'''
-if src.count(old) != 1:
+if source.count(old) != 1:
     raise SystemExit("Patricia NNUE alignment anchor changed")
-src = src.replace(old, new, 1)
+source = source.replace(old, new, 1)
 
 old = '''INCBIN(nnue, "nets/fingolfin.nnue");
 INCBIN(nnue2, "nets/finarfin.nnue");
@@ -287,10 +268,9 @@ INCBIN(nnue3, "nets/feanor.nnue");
   return *std::assume_aligned<64>(reinterpret_cast<const NNUE_Params *>(data));
 }
 #endif'''
-if src.count(old) != 1:
+if source.count(old) != 1:
     raise SystemExit("Patricia INCBIN block changed")
-src = src.replace(old, new, 1)
-patricia_nnue.write_text(src)
+source = source.replace(old, new, 1)
 
 old = '''  return std::assume_aligned<64>(net.feature_v.data() + index * LAYER1_SIZE);'''
 new = '''#ifdef __EMSCRIPTEN__
@@ -298,8 +278,7 @@ new = '''#ifdef __EMSCRIPTEN__
 #else
   return std::assume_aligned<64>(net.feature_v.data() + index * LAYER1_SIZE);
 #endif'''
-if src.count(old) != 1:
+if source.count(old) != 1:
     raise SystemExit("Patricia NNUE feature alignment anchor changed")
-src = src.replace(old, new, 1)
-patricia_nnue.write_text(src)
-
+source = source.replace(old, new, 1)
+nnue_path.write_text(source)
