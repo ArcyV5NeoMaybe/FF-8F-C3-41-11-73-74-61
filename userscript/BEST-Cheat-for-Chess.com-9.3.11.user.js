@@ -828,8 +828,7 @@ self.fetch = function(url, opts) {
     }
 
     function buildEmscriptenWorker(jsCode, wasmBytes, factoryName) {
-        if (typeof crossOriginIsolated === "undefined" || !crossOriginIsolated || typeof SharedArrayBuffer === "undefined")
-            throw new Error("This WASM engine requires SharedArrayBuffer and cross-origin isolation.");
+
         let bin = "";
         for (let i = 0; i < wasmBytes.length; i += 8192)
             bin += String.fromCharCode.apply(null, wasmBytes.subarray(i, i + 8192));
