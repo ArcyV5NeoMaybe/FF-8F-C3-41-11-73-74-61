@@ -1,0 +1,80 @@
+name: Build chess engines (WASM)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-engines-wasm.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout integration repository
+        uses: actions/checkout@v4
+
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.64
+          actions-cache-folder: emsdk-cache
+
+      - name: Fetch upstream engines
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/nmrugg/Drawfish.git upstream/Drawfish
+          git clone --depth 1 https://github.com/Adam-Kulju/Patricia.git upstream/Patricia
+
+      - name: Build Drawfish WebAssembly module
+        shell: bash
+        run: |
+          mkdir -p dist
+          cd upstream/Drawfish/src
+          em++ benchmark.cpp bitbase.cpp bitboard.cpp endgame.cpp evaluate.cpp main.cpp material.cpp misc.cpp movegen.cpp movepick.cpp pawns.cpp position.cpp psqt.cpp search.cpp thread.cpp timeman.cpp tt.cpp uci.cpp ucioption.cpp syzygy/tbprobe.cpp \
+            -O3 -DNDEBUG -std=c++11 -DNO_PREFETCH -pthread \
+            -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createDrawfish \
+            -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1 \
+            -sPTHREAD_POOL_SIZE=4 -sEXIT_RUNTIME=0 \
+            -o ../../dist/drawfish.js
+
+      - name: Build Patricia WebAssembly module
+        shell: bash
+        run: |
+          cd upstream/Patricia/engine
+          em++ src/patricia.cpp src/fathom/src/tbprobe.c \
+            -O3 -DNDEBUG -std=c++20 -ffast-math -pthread \
+            -I src -I src/fathom/src \
+            -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createPatricia \
+            -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1 \
+            -sPTHREAD_POOL_SIZE=4 -sEXIT_RUNTIME=0 \
+            -o ../../dist/patricia.js
+
+      - name: Package build metadata
+        shell: bash
+        run: |
+          cat > dist/engines.json <<'JSON'
+          {
+            "drawfish": {
+              "name": "Drawfish",
+              "upstream": "https://github.com/nmrugg/Drawfish",
+              "license": "GPL-3.0",
+              "format": "emscripten-wasm"
+            },
+            "patricia": {
+              "name": "Patricia 5.1",
+              "upstream": "https://github.com/Adam-Kulju/Patricia",
+              "license": "MIT",
+              "format": "emscripten-wasm"
+            }
+          }
+          JSON
+
+      - name: Upload WebAssembly artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: chess-engines-wasm
+          path: dist/
+          if-no-files-found: error
