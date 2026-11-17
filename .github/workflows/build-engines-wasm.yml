@@ -8,6 +8,7 @@ on:
       - "scripts/patch-uci-for-worker.py"
       - "scripts/emscripten-worker.js"
       - "scripts/uci-smoke-test.js"
+      - "userscript/BEST-Cheat-for-Chess.com-9.3.11.user.js"
 
 permissions:
   contents: write
@@ -93,6 +94,9 @@ jobs:
             }
           }
           JSON
+
+      - name: Validate userscript syntax
+        run: node --check userscript/BEST-Cheat-for-Chess.com-9.3.11.user.js
 
       - name: Smoke-test both UCI engines
         shell: bash
