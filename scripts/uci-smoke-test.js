@@ -15,6 +15,7 @@ async function main() {
     const commands = [
         "uci",
         "setoption name Hash value 16",
+        "setoption name " + (engine === "patricia" ? "Move_Overhead" : "Move Overhead") + " value 40",
         "setoption name " + skillOption + " value " + (engine === "patricia" ? "21" : "20"),
         "ucinewgame",
         "isready",
