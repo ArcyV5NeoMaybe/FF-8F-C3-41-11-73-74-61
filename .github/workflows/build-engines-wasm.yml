@@ -9,7 +9,11 @@ on:
       - "scripts/emscripten-worker.js"
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: wasm-build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -42,7 +46,7 @@ jobs:
             -O3 -DNDEBUG -std=c++11 -DNO_PREFETCH -pthread \
             -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createDrawfish \
             -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1 \
-            -sPTHREAD_POOL_SIZE=4 -sASYNCIFY=1 -sEXIT_RUNTIME=0 \
+            -sPTHREAD_POOL_SIZE=4 -sASYNCIFY=1 -sEXPORTED_RUNTIME_METHODS=callMain -sEXIT_RUNTIME=0 \
             -o ../../../dist/drawfish.js
           cp uci.cpp ../../../dist/drawfish-uci-patched.cpp
 
@@ -87,6 +91,19 @@ jobs:
             }
           }
           JSON
+
+      - name: Publish browser-loadable WASM files to the branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/
+          if git diff --cached --quiet; then
+            echo "No generated files changed."
+          else
+            git commit -m "Publish Drawfish and Patricia WASM builds"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
 
       - name: Upload WebAssembly artifacts
         uses: actions/upload-artifact@v4
