@@ -39,7 +39,7 @@ private fun PocketChessApp() {
     var expanded by remember { mutableStateOf(false) }
     var flipped by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Your move · White") }
-    val legalMoves = remember(board.fen()) { board.legalMoves().toList() }
+    val legalMoves = remember(board.getFen()) { board.legalMoves().toList() }
     val files = if (flipped) (7 downTo 0).toList() else (0..7).toList()
     val ranks = if (flipped) (0..7).toList() else (7 downTo 0).toList()
 
@@ -143,7 +143,7 @@ private fun PocketChessApp() {
                     }, modifier = Modifier.weight(1f)) { Text("New game") }
                     OutlinedButton(onClick = { flipped = !flipped; selected = null }, modifier = Modifier.weight(1f)) { Text("Flip board") }
                     OutlinedButton(onClick = {
-                        if (board.undoMove()) message = "Move undone"
+                        if (board.undoMove() != null) message = "Move undone"
                         selected = null
                     }, modifier = Modifier.weight(1f)) { Text("Undo") }
                 }
