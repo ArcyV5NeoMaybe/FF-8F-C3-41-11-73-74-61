@@ -51,7 +51,11 @@ private fun PocketChessApp() {
     var expanded by remember { mutableStateOf(false) }
     var flipped by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("White to move") }
-    val legalMoves = remember(board.getFen()) { board.legalMoves().toList() }
+    var revision by remember { mutableIntStateOf(0) }
+    var gameId by remember { mutableIntStateOf(0) }
+    var thinking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val legalMoves = remember(revision) { board.legalMoves().toList() }
     val files = if (flipped) (7 downTo 0).toList() else (0..7).toList()
     val ranks = if (flipped) (0..7).toList() else (7 downTo 0).toList()
 
@@ -226,11 +230,11 @@ private fun ChessPieceView(piece: String, modifier: Modifier = Modifier) {
         val sx = size.width / 100f
         val sy = size.height / 100f
         drawContext.transform.scale(sx, sy, pivot = Offset.Zero)
-        fun path(points: List<Pair<Float, Float>>, close: Boolean = true): Path {
+        fun path(points: List<Pair<Float, Float>>, closed: Boolean = true): Path {
             return Path().apply {
                 moveTo(points.first().first, points.first().second)
                 points.drop(1).forEach { lineTo(it.first, it.second) }
-                if (close) close()
+                if (closed) close()
             }
         }
         fun shape(points: List<Pair<Float, Float>>) {
