@@ -31,7 +31,7 @@
         LOOP_MS: 50,
         API: { MAX_DEPTH: 18, MAX_TIME: 2000 }
     };
-    const DRAWFISH_RANK_MOVETIME_MS = 800;
+    const DRAWFISH_RANK_MOVETIME_MS = 2500;
     const PIECE_IMGS = {
         p: "https://upload.wikimedia.org/wikipedia/commons/c/c7/Chess_pdt45.svg",
         r: "https://upload.wikimedia.org/wikipedia/commons/f/ff/Chess_rdt45.svg",
@@ -297,6 +297,7 @@
         localDepth: null,
         drawFishActive: false,
         drawFishCandidates: new Map(),
+        drawFishExpectedLines: 0,
         history: [],
         hasSavedCurrentGameResult: !1,
         lastSeenFEN: "",
@@ -1340,6 +1341,7 @@ if (typeof __factory !== "function")
         state.localEval = null; state.localMate = null; state.localPV = null; state.localDepth = null;
         state.drawFishActive = false;
         state.drawFishCandidates = new Map();
+        state.drawFishExpectedLines = 0;
         const m = getEngineById(settings.localModelId);
         const actualDepth = Math.min(depth, m.maxDepth);
         if (m.drawFishStrategy && typeof state.board?.game?.getLegalMoves !== "function") {
@@ -1360,13 +1362,15 @@ if (typeof __factory !== "function")
         if (useDrawFish) {
             const multiPV = Math.min(250, legalMoves.length);
             state.drawFishActive = true;
+            state.drawFishExpectedLines = multiPV;
             cmds.push("setoption name UCI_LimitStrength value false");
             cmds.push("setoption name Skill Level value 20");
+            cmds.push("setoption name UCI_ShowWDL value true");
             cmds.push(`setoption name MultiPV value ${multiPV}`);
             cmds.push(`position fen ${fen}`);
             cmds.push(`go movetime ${DRAWFISH_RANK_MOVETIME_MS}`);
-            state.lastPayload = `DrawFish: rank ${multiPV} legal moves\n${cmds.join("\n")}`;
-            state.ui.liveOutput.innerHTML = `🤝 DrawFish is comparing ${multiPV} legal moves for the evaluation closest to 0.00...`;
+            state.lastPayload = `DrawFish: rank ${multiPV} legal moves by draw probability\n${cmds.join("\n")}`;
+            state.ui.liveOutput.innerHTML = `🤝 DrawFish is comparing ${multiPV} legal moves: maximize draw chance, avoid losses, and prefer evaluations near 0.00...`;
         } else {
             cmds.push("setoption name MultiPV value 1");
             cmds.push(`position fen ${fen}`);
@@ -1406,28 +1410,35 @@ if (typeof __factory !== "function")
         }
         if (state.drawFishActive && msg.startsWith("info")) {
             const match = msg.match(/\bdepth (\d+)\b.*?\bmultipv (\d+)\b.*?\bscore (cp|mate) (-?\d+).*?\bpv (\S+)/);
-            if (match) {
+            if (match && !/\b(lowerbound|upperbound)\b/.test(msg)) {
                 const depth = parseInt(match[1], 10);
                 const index = parseInt(match[2], 10);
                 const type = match[3];
                 const rawScore = parseInt(match[4], 10);
                 const score = type === "cp"
                     ? rawScore
-                    : rawScore > 0 ? 100000 - rawScore : -100000 - rawScore;
-                const previous = state.drawFishCandidates.get(index);
-                if (!previous || depth >= previous.depth) {
-                    state.drawFishCandidates.set(index, {
-                        move: match[5],
-                        pv: match[5] ? msg.match(/\bpv (.*)/)?.[1] || match[5] : match[5],
-                        score,
-                        rawScore,
-                        type,
-                        depth
-                    });
+                    : rawScore > 0 ? 100000 - rawScore : -100000 + Math.abs(rawScore);
+                const wdlMatch = msg.match(/\bwdl (\d+) (\d+) (\d+)/);
+                let depthLines = state.drawFishCandidates.get(depth);
+                if (!depthLines) {
+                    depthLines = new Map();
+                    state.drawFishCandidates.set(depth, depthLines);
                 }
+                depthLines.set(index, {
+                    move: match[5],
+                    pv: msg.match(/\bpv (.*)/)?.[1] || match[5],
+                    score,
+                    rawScore,
+                    type,
+                    drawRate: wdlMatch ? Number(wdlMatch[2]) : null,
+                    lossRate: wdlMatch ? Number(wdlMatch[3]) : null,
+                    depth
+                });
             }
+            const latest = [...state.drawFishCandidates.entries()].sort((a, b) => b[0] - a[0])[0];
+            const recorded = latest ? latest[1].size : 0;
             const duration = ((performance.now() - state.analysisStartTime) / 1000).toFixed(2);
-            state.lastLiveResult = `🤝 DrawFish comparing moves — ${state.drawFishCandidates.size} candidates recorded (${duration}s)`;
+            state.lastLiveResult = `🤝 DrawFish: ${recorded}/${state.drawFishExpectedLines} moves ranked at latest depth (${duration}s)`;
             updateUI();
             return;
         }
@@ -1478,11 +1489,20 @@ if (typeof __factory !== "function")
             if (state.drawFishActive) {
                 state.drawFishActive = false;
                 state.localEngine.postMessage("setoption name MultiPV value 1");
-                const ranked = [...state.drawFishCandidates.values()].sort((a, b) => b.score - a.score);
-                let choice = ranked[0] || null;
-                for (const candidate of ranked) {
-                    if (Math.abs(candidate.score) < Math.abs(choice.score)) choice = candidate;
-                }
+                const depthBuckets = [...state.drawFishCandidates.entries()]
+                    .map(([depth, candidates]) => ({ depth, candidates: [...candidates.values()] }))
+                    .sort((a, b) => b.depth - a.depth);
+                const complete = depthBuckets.find(bucket => bucket.candidates.length >= state.drawFishExpectedLines);
+                const selectedBucket = complete || depthBuckets.sort((a, b) => b.candidates.length - a.candidates.length || b.depth - a.depth)[0];
+                const ranked = selectedBucket ? selectedBucket.candidates : [];
+                ranked.sort((a, b) => {
+                    if (a.drawRate !== null && b.drawRate !== null && a.drawRate !== b.drawRate)
+                        return b.drawRate - a.drawRate;
+                    if (a.lossRate !== null && b.lossRate !== null && a.lossRate !== b.lossRate)
+                        return a.lossRate - b.lossRate;
+                    return Math.abs(a.score) - Math.abs(b.score);
+                });
+                const choice = ranked[0] || null;
                 if (choice) {
                     const sideToMove = (state.lastSentFEN || "").split(" ")[1] || "w";
                     const sign = sideToMove === "b" ? -1 : 1;
