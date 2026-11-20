@@ -25,7 +25,7 @@ function moveIndex(uci, blackToMove) {
     return 4096 + fromFile * 32 + toFile * 4 + promotion;
 }
 
-function encodeFen(fen) {
+function encodePosition(fen) {
     const parts = fen.split(" ");
     const rows = parts[0].split("/");
     const black = parts[1] === "b";
@@ -33,29 +33,28 @@ function encodeFen(fen) {
     for (let row = 0; row < 8; row++) {
         let file = 0;
         for (const ch of rows[row]) {
-            if (ch >= "1" && ch <= "8") {
-                file += Number(ch);
-                continue;
-            }
-            const rank = 7 - row;
-            let square = rank * 8 + file;
+            if (ch >= "1" && ch <= "8") { file += Number(ch); continue; }
+            let square = (7 - row) * 8 + file;
             let isBlack = ch === ch.toLowerCase();
-            const lower = ch.toLowerCase();
-            const type = "pnbrqk".indexOf(lower);
-            if (black) {
-                square ^= 56;
-                isBlack = !isBlack;
-            }
+            const type = "pnbrqk".indexOf(ch.toLowerCase());
+            if (black) { square ^= 56; isBlack = !isBlack; }
             planes[square * 12 + type + (isBlack ? 6 : 0)] = 1;
             file++;
         }
     }
+    return planes;
+}
+
+function encodeFen(fen, historyFens = []) {
+    const sequence = [fen, ...historyFens.filter(item => item && item !== fen)].slice(0, 8);
+    const encoded = sequence.map(encodePosition);
+    while (encoded.length < 8) encoded.push(encoded[encoded.length - 1] || encodePosition(fen));
     const tokens = new Float32Array(64 * 96);
     for (let square = 0; square < 64; square++) {
         for (let history = 0; history < 8; history++) {
             const source = square * 12;
             const target = square * 96 + history * 12;
-            tokens.set(planes.subarray(source, source + 12), target);
+            tokens.set(encoded[history].subarray(source, source + 12), target);
         }
     }
     return tokens;
@@ -146,7 +145,7 @@ async function predictPrior(data) {
         const legal = new Float32Array(4352);
         for (const index of indices) legal[index] = 1;
         const feeds = {
-            tokens: new ort.Tensor("float32", encodeFen(data.fen), [1, 64, 96]),
+            tokens: new ort.Tensor("float32", encodeFen(data.fen, data.historyFens || []), [1, 64, 96]),
             elo_self: new ort.Tensor("float32", Float32Array.of(-5), [1]),
             elo_oppo: new ort.Tensor("float32", Float32Array.of(Number(data.oppoElo) || 2700), [1])
         };
