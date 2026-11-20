@@ -178,7 +178,7 @@
         },
         {
             id: "drawfish",
-            label: "DrawFish (0.00 Strategy)",
+            label: "DrawFish (Draw-Seeking)",
             format: "wasm",
             cdn: "unpkg",
             jsUrl: "https://unpkg.com/stockfish@18.0.5/bin/stockfish-18-single.js",
