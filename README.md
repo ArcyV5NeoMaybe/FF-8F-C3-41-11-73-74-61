@@ -1,26 +1,19 @@
-# Chess engine integration
+# Pocket Chess for Android
 
-This repository contains the Chess.com userscript integration and a reproducible Emscripten build for Drawfish and Patricia.
+Native Android chess game project. The initial app shell includes a full 8x8 board, legal move selection, board flipping, undo, new game, and a Stockfish version selector.
 
-## Engine sources
+## Build
 
-- Drawfish: https://github.com/nmrugg/Drawfish (GPL-3.0)
-- Patricia 5.1: https://github.com/Adam-Kulju/Patricia (MIT)
+Open this repository in Android Studio and build the app module. Application ID: `com.arcyv5.pocketchess`.
 
-## Build and publish
+## Engine integration status
 
-Run **Actions → Build chess engines (WASM) → Run workflow**. The workflow fetches upstream source, patches the engines for single-threaded execution, builds the WASM modules, and publishes generated files under `dist/` on the feature branch. The userscript loads the generated JS and WASM from that branch.
+The UI currently lists Stockfish 19, 18, 17.1, 17, and 16.1 as selectable targets. Android ARM64 engine executables, matching NNUE files, and the UCI process adapter are not yet packaged or connected. The current app shell therefore does not yet make Stockfish moves. This must be completed and tested before release.
 
-Patricia embeds its three NNUE network files in the Emscripten virtual filesystem. The worker adapter batches UCI commands into synchronous Emscripten stdin. It starts a fresh engine instance for each bounded `go` search, then returns the engine output through `postMessage`.
+## Stockfish licensing
 
-## Browser requirements
+Stockfish is GPLv3. A Play Store release that distributes Stockfish must include the GPLv3 license and provide the exact corresponding source code (or a durable source-code offer/link) for every distributed engine binary. See https://github.com/official-stockfish/Stockfish.
 
-Both browser builds are single-threaded and do not require `SharedArrayBuffer`, COOP, COEP, or cross-origin isolation. Searches run synchronously inside the engine worker, so a `stop` command is handled after the current bounded search completes. Each `go` starts a fresh engine instance, so the transposition table does not persist between moves.
+## Release outputs
 
-## Validation status
-
-The CI workflow runs a Node smoke test for each engine: UCI handshake, option setting, `isready`, a start position, and `go depth 2` with a returned `bestmove`. This verifies the compiled engine and UCI bridge. A final in-browser test on Chess.com is still needed to verify the userscript's download, Worker, and page integration.
-
-## License notes
-
-The original license texts are included in `licenses/`. Drawfish is GPL-3.0; keep its corresponding source and build modifications available when distributing the compiled engine. Patricia is MIT-licensed; retain its license and attribution with the distributed build.
+Google Play accepts Android App Bundles (AAB). APK is useful for direct installation and testing.
