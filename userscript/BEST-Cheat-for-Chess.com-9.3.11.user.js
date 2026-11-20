@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          BEST Cheat for Chess.com (Stockfish + Drawfish + Patricia + Human Magnus)
 // @namespace     http://tampermonkey.net/
-// @version       9.3.13
+// @version       9.3.14
 // @description   Chess.com analysis userscript with Stockfish, Drawfish, Patricia, and Human Magnus R4 local engine options.
 // @author        Ech0
 // @copyright     2025, Ech0
