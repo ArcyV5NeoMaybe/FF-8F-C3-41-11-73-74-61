@@ -13,7 +13,7 @@ const ranksEl = document.querySelector("#ranks");
 const filesEl = document.querySelector("#files");
 const promotionDialog = document.querySelector("#promotion-dialog");
 const promotionOptions = document.querySelector("#promotion-options");
-const glyphs = {wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"};
+const pieceImages = {wk:"wK",wq:"wQ",wr:"wR",wb:"wB",wn:"wN",wp:"wP",bk:"bK",bq:"bQ",br:"bR",bb:"bB",bn:"bN",bp:"bP"};
 let game = new Chess();
 let orientation = "w";
 let selected = null;
@@ -81,8 +81,12 @@ function render() {
       square.setAttribute("aria-label",squareName + (piece ? " " + piece.color + " " + piece.type : ""));
       if (piece) {
         const span = document.createElement("span");
-        span.className = "piece " + (piece.color === "w" ? "white" : "black");
-        span.textContent = glyphs[piece.color + piece.type];
+        span.className = "piece";
+        const image = document.createElement("img");
+        image.src = "https://images.chesscomfiles.com/chess-themes/pieces/neo/150/" + pieceImages[piece.color + piece.type] + ".png";
+        image.alt = piece.color === "w" ? "White " + piece.type : "Black " + piece.type;
+        image.draggable = false;
+        span.append(image);
         square.append(span);
       }
       square.addEventListener("click",() => onSquareClick(squareName));
@@ -224,6 +228,7 @@ function newGame() {
   requestId++;
   thinking = false;
   game = new Chess();
+  orientation = "w";
   selected = null;
   legalTargets = [];
   lastMove = null;
