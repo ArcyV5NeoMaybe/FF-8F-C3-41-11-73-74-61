@@ -1641,6 +1641,8 @@ if (typeof __factory !== "function")
                 state.carlsenStockfishReady = true;
                 if (state.carlsenModelReady) setEngineStatus("ready", "");
                 else setEngineStatus("loading", "Loading Human Magnus R4 models...");
+                updateUI();
+                if (state.carlsenModelReady && state.carlsenPendingFen) runCarlsenR4(state.carlsenPendingFen);
             } else if (state.engineStatus !== "ready") {
                 setEngineStatus("ready", "");
                 state.lastMoveResult = `✅ ${m.label} ready.`;
@@ -1654,6 +1656,8 @@ if (typeof __factory !== "function")
                 state.carlsenStockfishReady = true;
                 if (state.carlsenModelReady) setEngineStatus("ready", "");
                 else setEngineStatus("loading", "Loading Human Magnus R4 models...");
+                updateUI();
+                if (state.carlsenModelReady && state.carlsenPendingFen) runCarlsenR4(state.carlsenPendingFen);
             } else if (state.engineStatus !== "ready") {
                 setEngineStatus("ready", "");
                 state.lastMoveResult = `✅ ${m.label} ready.`;
