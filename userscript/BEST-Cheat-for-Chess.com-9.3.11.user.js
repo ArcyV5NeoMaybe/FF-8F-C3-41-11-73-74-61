@@ -1638,11 +1638,8 @@ if (typeof __factory !== "function")
         if (msg === "uciok" || msg.startsWith("uciok")) {
             const m = getEngineById(settings.localModelId || "sf18_05");
             if (m.carlsenStrategy) {
-                state.carlsenStockfishReady = true;
-                if (state.carlsenModelReady) setEngineStatus("ready", "");
-                else setEngineStatus("loading", "Loading Human Magnus R4 models...");
+                setEngineStatus("loading", state.carlsenModelReady ? "Waiting for Stockfish 16..." : "Loading Human Magnus R4 models...");
                 updateUI();
-                if (state.carlsenModelReady && state.carlsenPendingFen) runCarlsenR4(state.carlsenPendingFen);
             } else if (state.engineStatus !== "ready") {
                 setEngineStatus("ready", "");
                 state.lastMoveResult = `✅ ${m.label} ready.`;
