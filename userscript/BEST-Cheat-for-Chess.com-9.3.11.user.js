@@ -1092,16 +1092,192 @@ if (typeof __factory !== "function")
         });
     }
 
-    function xhrBinary(url, cb, errCb) {
+    function xhrBinary(url, cb, errCb, timeout = 60000) {
         GM_xmlhttpRequest({
-            method: "GET", url, responseType: "arraybuffer", timeout: 60000,
+            method: "GET", url, responseType: "arraybuffer", timeout,
             onload: (r) => {
                 if (r.status >= 400) { errCb(new Error(`HTTP ${r.status}`)); return; }
                 cb(new Uint8Array(r.response));
             },
-            onerror: (e) => errCb(new Error("Binary download failed: " + url)),
+            onerror: () => errCb(new Error("Binary download failed: " + url)),
             ontimeout: () => errCb(new Error("Binary timeout: " + url)),
         });
+    }
+
+    function stopCarlsenWorker() {
+        if (state.carlsenWorker) {
+            try { state.carlsenWorker.terminate(); } catch (e) {}
+        }
+        if (state.carlsenWorkerUrl) {
+            try { URL.revokeObjectURL(state.carlsenWorkerUrl); } catch (e) {}
+        }
+        state.carlsenWorker = null;
+        state.carlsenWorkerUrl = null;
+        state.carlsenLoading = false;
+        state.carlsenModelReady = false;
+        state.carlsenStockfishReady = false;
+        state.carlsenPendingFen = null;
+        state.carlsenStage = null;
+        state.carlsenCandidates = [];
+        state.carlsenSfLines = new Map();
+    }
+
+    function loadCarlsenR4Model() {
+        const m = getEngineById(settings.localModelId);
+        if (!m.carlsenStrategy || state.carlsenWorker || state.carlsenLoading) return;
+        state.carlsenLoading = true;
+        setEngineStatus("loading", "Downloading Human Magnus R4 models...");
+        const priorUrl = "https://raw.githubusercontent.com/eugenecustodio/carlsen-style-maia/main/engine/r4-prior.onnx";
+        const rerankerUrl = "https://raw.githubusercontent.com/eugenecustodio/carlsen-style-maia/main/engine/r4-reranker.onnx";
+        const workerUrl = "https://raw.githubusercontent.com/ArcyV5NeoMaybe/-/feature/drawfish-patricia-wasm/userscript/engines/carlsen-r4-worker.js";
+        const fail = error => {
+            state.carlsenLoading = false;
+            setEngineStatus("error", error.message || "Human Magnus download failed");
+            state.lastMoveResult = "Human Magnus download failed: " + (error.message || "Unknown error");
+            updateUI();
+        };
+        const loadAsset = (db, key, url, done) => {
+            const download = () => xhrBinary(url, bytes => {
+                if (db) writeCache(db, key, bytes);
+                done(bytes);
+            }, fail, 240000);
+            if (!db) { download(); return; }
+            readCache(db, key, (_, cached) => {
+                if (cached && (cached.byteLength || cached.length || 0) > 1024) done(cached);
+                else download();
+            });
+        };
+        openCache((_, db) => {
+            loadAsset(db, "carlsen_r4_prior", priorUrl, priorBytes => {
+                loadAsset(db, "carlsen_r4_reranker", rerankerUrl, rerankerBytes => {
+                    xhrText(workerUrl, workerCode => {
+                        try {
+                            const blob = new Blob([workerCode], { type: "application/javascript" });
+                            state.carlsenWorkerUrl = URL.createObjectURL(blob);
+                            state.carlsenWorker = new Worker(state.carlsenWorkerUrl);
+                            state.carlsenWorker.onmessage = handleCarlsenWorkerMessage;
+                            state.carlsenWorker.onerror = error => {
+                                state.carlsenLoading = false;
+                                state.isThinking = false;
+                                setEngineStatus("error", error.message || "Human Magnus worker failed");
+                                state.lastMoveResult = "Human Magnus worker failed to start.";
+                                updateUI();
+                            };
+                            const toBuffer = value => value instanceof ArrayBuffer
+                                ? value.slice(0)
+                                : value.buffer.slice(value.byteOffset || 0, (value.byteOffset || 0) + value.byteLength);
+                            const priorBuffer = toBuffer(priorBytes);
+                            const rerankerBuffer = toBuffer(rerankerBytes);
+                            state.carlsenWorker.postMessage(
+                                { type: "init", prior: priorBuffer, reranker: rerankerBuffer },
+                                [priorBuffer, rerankerBuffer]
+                            );
+                        } catch (error) { fail(error); }
+                    }, fail);
+                });
+            });
+        });
+    }
+
+    function carlsenLichessExpectation(cp) {
+        const bounded = Math.max(-1000, Math.min(1000, cp));
+        return 1 / (1 + Math.exp(-0.00368208 * bounded));
+    }
+
+    function runCarlsenR4(fen) {
+        if (!state.carlsenWorker || !state.carlsenModelReady || !state.localEngine) {
+            state.carlsenPendingFen = fen;
+            return;
+        }
+        const game = state.board?.game;
+        if (!game || typeof game.getLegalMoves !== "function") {
+            state.isThinking = false;
+            state.lastMoveResult = "Human Magnus needs Chess.com's legal-move list.";
+            updateUI();
+            return;
+        }
+        const legalMoves = game.getLegalMoves().map(move => {
+            const promotion = move.promotion ? String(move.promotion).toLowerCase().charAt(0) : "";
+            return String(move.from) + String(move.to) + promotion;
+        }).filter(move => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move));
+        if (!legalMoves.length) {
+            state.isThinking = false;
+            state.lastMoveResult = "Human Magnus: no legal moves.";
+            updateUI();
+            return;
+        }
+        state.carlsenPendingFen = null;
+        state.carlsenFen = fen;
+        state.carlsenRequestId += 1;
+        state.carlsenStage = "prior";
+        state.carlsenCandidates = [];
+        state.carlsenSfLines = new Map();
+        state.isThinking = true;
+        state.lastLiveResult = "Human Magnus R4: evaluating Carlsen's move policy...";
+        state.lastPayload = "R4 prior -> Stockfish 16 depth 10 / MultiPV 12 -> R4 reranker";
+        updateUI();
+        state.carlsenWorker.postMessage({
+            type: "prior",
+            id: state.carlsenRequestId,
+            fen,
+            legalMoves,
+            oppoElo: 2700
+        });
+    }
+
+    function handleCarlsenWorkerMessage(event) {
+        const data = event.data || {};
+        if (data.type === "ready") {
+            state.carlsenLoading = false;
+            state.carlsenModelReady = true;
+            if (state.carlsenStockfishReady) setEngineStatus("ready", "");
+            state.lastMoveResult = "Human Magnus R4 models ready.";
+            updateUI();
+            if (state.carlsenPendingFen && state.localEngine && state.carlsenStockfishReady) {
+                const fen = state.carlsenPendingFen;
+                runCarlsenR4(fen);
+            }
+            return;
+        }
+        if (data.type === "candidates") {
+            if (data.id !== state.carlsenRequestId || !state.localEngine) return;
+            state.carlsenCandidates = data.candidates || [];
+            state.carlsenStage = "stockfish";
+            state.carlsenSfLines = new Map();
+            const commands = [
+                "ucinewgame",
+                "setoption name Threads value 1",
+                "setoption name Hash value 16",
+                "setoption name MultiPV value " + Math.max(1, state.carlsenCandidates.length),
+                "position fen " + state.carlsenFen,
+                "go depth 10 searchmoves " + state.carlsenCandidates.join(" ")
+            ];
+            state.lastPayload = commands.join("\n");
+            state.lastLiveResult = "Human Magnus R4: Stockfish 16 scoring " + state.carlsenCandidates.length + " candidate moves at depth 10...";
+            updateUI();
+            commands.forEach(command => state.localEngine.postMessage(command));
+            return;
+        }
+        if (data.type === "bestmove") {
+            if (data.id !== state.carlsenRequestId) return;
+            state.carlsenStage = null;
+            state.isThinking = false;
+            const duration = ((performance.now() - state.analysisStartTime) / 1000).toFixed(2);
+            processBestMove(data.move, data.cp / 100, null, [data.move], null, duration, 10, true);
+            state.lastMoveResult = "Human Magnus: " + data.move;
+            state.lastLiveResult = "Human Magnus R4 — Carlsen-style move selected (Temperature 1.15, Top-P 0.85).";
+            updateUI();
+            return;
+        }
+        if (data.type === "error") {
+            if (data.id !== undefined && data.id !== state.carlsenRequestId) return;
+            state.carlsenLoading = false;
+            state.carlsenStage = null;
+            state.isThinking = false;
+            setEngineStatus("error", data.message || "Human Magnus inference failed");
+            state.lastMoveResult = "Human Magnus error: " + (data.message || "Unknown inference error");
+            updateUI();
+        }
     }
 
     // ─── Main load entry point ────────────────────────────────────────────────
