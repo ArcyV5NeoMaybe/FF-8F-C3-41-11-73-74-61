@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: AGPL-3.0-only; R4 model inference adapted from eugenecustodio/carlsen-style-maia. */
 let priorSession = null;
 let rerankerSession = null;
 let active = null;
