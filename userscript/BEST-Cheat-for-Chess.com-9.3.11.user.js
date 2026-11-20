@@ -1395,7 +1395,7 @@ if (typeof __factory !== "function")
             return;
         }
         if (state.drawFishActive && msg.startsWith("info")) {
-            const match = msg.match(/\\bdepth (\\d+)\\b.*?\\bmultipv (\\d+)\\b.*?\\bscore (cp|mate) (-?\\d+).*?\\bpv (\\S+)/);
+            const match = msg.match(/\bdepth (\d+)\b.*?\bmultipv (\d+)\b.*?\bscore (cp|mate) (-?\d+).*?\bpv (\S+)/);
             if (match) {
                 const depth = parseInt(match[1], 10);
                 const index = parseInt(match[2], 10);
@@ -1408,7 +1408,7 @@ if (typeof __factory !== "function")
                 if (!previous || depth >= previous.depth) {
                     state.drawFishCandidates.set(index, {
                         move: match[5],
-                        pv: match[5] ? msg.match(/\\bpv (.*)/)?.[1] || match[5] : match[5],
+                        pv: match[5] ? msg.match(/\bpv (.*)/)?.[1] || match[5] : match[5],
                         score,
                         rawScore,
                         type,
@@ -1422,7 +1422,7 @@ if (typeof __factory !== "function")
             return;
         }
         if (msg.startsWith("info") && msg.includes("depth") && msg.includes("score")) {
-            const depthMatch = msg.match(/depth (\\d+)/);
+            const depthMatch = msg.match(/depth (\d+)/);
             const scoreMatch = msg.match(/score (cp|mate) (-?\d+)/);
             const pvMatch = msg.match(/ pv (.*)/);
             if (depthMatch && scoreMatch) {
@@ -1477,7 +1477,7 @@ if (typeof __factory !== "function")
                     const sideToMove = (state.lastSentFEN || "").split(" ")[1] || "w";
                     const sign = sideToMove === "b" ? -1 : 1;
                     const duration = ((performance.now() - state.analysisStartTime) / 1000).toFixed(2);
-                    const pv = (choice.pv || choice.move).split(/\\s+/);
+                    const pv = (choice.pv || choice.move).split(/\s+/);
                     const evalScore = choice.type === "cp" ? sign * choice.rawScore / 100 : null;
                     const mate = choice.type === "mate" ? sign * choice.rawScore : null;
                     state.localEval = evalScore;
