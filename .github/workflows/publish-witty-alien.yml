@@ -1,0 +1,44 @@
+name: Publish Witty Alien Model
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful training run ID containing witty-alien-policy-r1
+        required: true
+        default: '44739187956'
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the completed training artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: witty-alien-policy-r1
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: artifacts/witty-alien
+      - name: Verify model files
+        run: |
+          test -s artifacts/witty-alien/witty-alien-policy.onnx
+          test -s artifacts/witty-alien/metadata.json
+          ls -lh artifacts/witty-alien/witty-alien-policy.onnx artifacts/witty-alien/metadata.json
+      - name: Publish Witty Alien R1 release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: witty-alien-r1
+          name: Witty Alien Policy R1
+          body: Trained Witty Alien move-imitation policy. This is a supervised policy model, not an official engine or Elo rating.
+          files: |
+            artifacts/witty-alien/witty-alien-policy.onnx
+            artifacts/witty-alien/metadata.json
+          overwrite_files: true
+          make_latest: false
+          fail_on_unmatched_files: true
