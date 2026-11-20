@@ -3631,10 +3631,13 @@ if (typeof __factory !== "function")
         state.board = document.querySelector(CONFIG.BOARD_SEL);
         EvalBar.create();
         EvalBar.updatePosition();
+        if (state.board?.game) {
+            const observedFen = getRawBoardFEN();
+            if (observedFen) recordCarlsenPosition(observedFen);
+        }
         if (state.board?.game && settings.autoRun) {
             const raw = getRawBoardFEN();
             if (raw) {
-                recordCarlsenPosition(raw);
                 const clean = sanitizeFEN(raw);
                 if (settings.hideAfterMove && state.lastSeenFEN && clean !== state.lastSeenFEN) {
                     Visuals.removeByType('history'); Visuals.removeByType('analysis'); PV.clear();
