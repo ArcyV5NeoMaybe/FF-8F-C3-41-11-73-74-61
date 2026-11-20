@@ -263,7 +263,7 @@
         },
         {
             id: "carlsen_r4",
-            label: "Human Magnus Carlsen — R4",
+            label: "Human Magnus Carlsen — R4 (Carlsen-style)",
             format: "wasm",
             cdn: "unpkg",
             jsUrl: "https://unpkg.com/stockfish@16.0.0/src/stockfish-nnue-16-single.js",
@@ -1663,7 +1663,7 @@ if (typeof __factory !== "function")
             return;
         }
         if (state.carlsenStage === "stockfish" && msg.startsWith("info")) {
-            const match = msg.match(/\\bdepth (\\d+)\\b.*?\\bmultipv (\\d+)\\b.*?\\bscore (cp|mate) (-?\\d+).*?\\bpv (\\S+)/);
+            const match = msg.match(/\bdepth (\d+)\b.*?\bmultipv (\d+)\b.*?\bscore (cp|mate) (-?\d+).*?\bpv (\S+)/);
             if (match && Number(match[1]) >= 10) {
                 const type = match[3];
                 const raw = Number(match[4]);
