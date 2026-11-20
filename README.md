@@ -17,3 +17,5 @@ Stockfish is GPLv3. A Play Store release that distributes Stockfish must include
 ## Release outputs
 
 Google Play accepts Android App Bundles (AAB). APK is useful for direct installation and testing.
+
+Initial native Android project setup is in progress; CI builds are used to validate the project before engine packaging.
