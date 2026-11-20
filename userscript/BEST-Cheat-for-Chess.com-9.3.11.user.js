@@ -324,6 +324,12 @@
         carlsenStage: null,
         carlsenCandidates: [],
         carlsenSfLines: new Map(),
+        wittyWorker: null,
+        wittyWorkerUrl: null,
+        wittyLoading: false,
+        wittyReady: false,
+        wittyRequestId: 0,
+        wittyActiveFen: "",
         engineLoadingInProgress: !1,
         engineStatus: "not_installed",
         engineStatusMsg: "",
@@ -1621,6 +1627,136 @@ if (typeof __factory !== "function")
         return true;
     }
 
+    function handleWittyWorkerMessage(event) {
+        const data = event.data || {};
+        if (data.type === "ready") {
+            state.wittyLoading = false;
+            state.wittyReady = true;
+            setEngineStatus("ready", "Witty Alien policy loaded.");
+            state.lastMoveResult = "Witty Alien trained policy ready.";
+            updateUI();
+            return;
+        }
+        if (data.type === "error") {
+            state.wittyLoading = false;
+            state.wittyReady = false;
+            if (state.wittyWorker) {
+                try { state.wittyWorker.terminate(); } catch (e) {}
+            }
+            if (state.wittyWorkerUrl) {
+                try { URL.revokeObjectURL(state.wittyWorkerUrl); } catch (e) {}
+            }
+            state.wittyWorker = null;
+            state.wittyWorkerUrl = null;
+            setEngineStatus("error", data.message || "Witty Alien policy failed; Stockfish fallback is active.");
+            updateUI();
+            return;
+        }
+        if (data.type === "move") {
+            if (data.id !== state.wittyRequestId || data.fen !== state.wittyActiveFen) return;
+            const game = state.board?.game;
+            const legal = game?.getLegalMoves?.() || [];
+            const move = String(data.move || "");
+            const match = legal.find(m => {
+                const promotion = m.promotion ? String(m.promotion).toLowerCase().charAt(0) : "";
+                return String(m.from) + String(m.to) + promotion === move;
+            });
+            if (!match) {
+                state.isThinking = false;
+                state.wittyReady = false;
+                try { state.wittyWorker.terminate(); } catch (e) {}
+                if (state.wittyWorkerUrl) {
+                    try { URL.revokeObjectURL(state.wittyWorkerUrl); } catch (e) {}
+                }
+                state.wittyWorker = null;
+                state.wittyWorkerUrl = null;
+                state.lastMoveResult = "Witty Alien policy move was stale; using Stockfish fallback.";
+                updateUI();
+                analyzeLocal(data.fen, settings.depth);
+                return;
+            }
+            state.isThinking = false;
+            state.lastPayload = "Witty Alien trained policy R1\n" + move + "\nLegal-move mask: applied";
+            processBestMove(move, null, null, [move], null, 0, null, true);
+            state.lastMoveResult = "👽 Witty Alien R1: " + move;
+            updateUI();
+        }
+    }
+
+    function loadWittyAlienPolicy() {
+        if (state.wittyWorker || state.wittyLoading) return;
+        state.wittyLoading = true;
+        setEngineStatus("loading", "Loading Witty Alien trained policy (first download is about 350 MB)...");
+        const modelUrl = "https://github.com/ArcyV5NeoMaybe/-/releases/download/witty-alien-r1/witty-alien-policy.onnx";
+        const workerUrl = "https://raw.githubusercontent.com/ArcyV5NeoMaybe/-/feature/witty-alien-r1-integration/userscript/engines/witty-alien-worker.js";
+        const fail = error => {
+            state.wittyLoading = false;
+            state.wittyReady = false;
+            setEngineStatus("error", error.message || "Witty Alien model download failed.");
+            state.lastMoveResult = "Witty Alien policy unavailable; Stockfish 18 remains active.";
+            updateUI();
+        };
+        openCache((dbError, db) => {
+            const startWorker = bytes => {
+                xhrText(workerUrl, workerCode => {
+                    try {
+                        const blob = new Blob([workerCode], { type: "application/javascript" });
+                        state.wittyWorkerUrl = URL.createObjectURL(blob);
+                        state.wittyWorker = new Worker(state.wittyWorkerUrl);
+                        state.wittyWorker.onmessage = handleWittyWorkerMessage;
+                        state.wittyWorker.onerror = () => fail(new Error("Witty Alien inference worker failed."));
+                        const buffer = bytes instanceof ArrayBuffer
+                            ? bytes.slice(0)
+                            : bytes.buffer.slice(bytes.byteOffset || 0, (bytes.byteOffset || 0) + bytes.byteLength);
+                        state.wittyWorker.postMessage({ type: "init", model: buffer }, [buffer]);
+                    } catch (error) { fail(error); }
+                }, fail);
+            };
+            const cached = dbError || !db ? null : db;
+            if (!cached) {
+                xhrBinary(modelUrl, bytes => {
+                    if (db) writeCache(db, "witty_alien_policy_r1", bytes);
+                    startWorker(bytes);
+                }, fail, 900000);
+                return;
+            }
+            readCache(db, "witty_alien_policy_r1", (_, bytes) => {
+                if (bytes && (bytes.byteLength || bytes.length || 0) > 1024 * 1024) {
+                    startWorker(bytes);
+                } else {
+                    xhrBinary(modelUrl, downloaded => {
+                        writeCache(db, "witty_alien_policy_r1", downloaded);
+                        startWorker(downloaded);
+                    }, fail, 900000);
+                }
+            });
+        });
+    }
+
+    function runWittyAlienPolicy(fen) {
+        if (!state.wittyWorker || !state.wittyReady) return false;
+        const game = state.board?.game;
+        if (!game || typeof game.getLegalMoves !== "function") return false;
+        const legalMoves = game.getLegalMoves().map(move => {
+            const promotion = move.promotion ? String(move.promotion).toLowerCase().charAt(0) : "";
+            return String(move.from) + String(move.to) + promotion;
+        }).filter(move => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move));
+        if (!legalMoves.length) return false;
+        state.wittyRequestId += 1;
+        state.wittyActiveFen = fen;
+        state.isThinking = true;
+        state.lastLiveResult = "Witty Alien R1: selecting a move from its trained policy...";
+        state.lastPayload = "Witty Alien Policy R1 -> legal-move mask";
+        updateUI();
+        state.wittyWorker.postMessage({
+            type: "predict",
+            id: state.wittyRequestId,
+            fen,
+            legalMoves
+        });
+        return true;
+    }
+
     function analyzeLocal(fen, depth) {
         const m = getEngineById(settings.localModelId);
         if (m.carlsenStrategy) {
@@ -1644,6 +1780,10 @@ if (typeof __factory !== "function")
             return;
         }
         if (m.wittyAlienStrategy && tryWittyAlienBookMove(fen)) return;
+        if (m.wittyAlienStrategy) {
+            if (runWittyAlienPolicy(fen)) return;
+            if (!state.wittyWorker && !state.wittyLoading) loadWittyAlienPolicy();
+        }
         state.localEval = null; state.localMate = null; state.localPV = null; state.localDepth = null;
         state.drawFishActive = false;
         state.drawFishCandidates = new Map();
