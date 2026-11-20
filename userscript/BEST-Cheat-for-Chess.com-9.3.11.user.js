@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          BEST Cheat for Chess.com (Stockfish + Drawfish + Patricia + Human Magnus)
 // @namespace     http://tampermonkey.net/
-// @version       9.3.14
+// @version       9.3.15
 // @description   Chess.com analysis userscript with Stockfish, Drawfish, Patricia, and Human Magnus R4 local engine options.
 // @author        Ech0
 // @copyright     2025, Ech0
@@ -303,6 +303,8 @@
         carlsenStockfishReady: false,
         carlsenPendingFen: null,
         carlsenFen: "",
+        carlsenPositionHistory: [],
+        carlsenLastPly: -1,
         carlsenRequestId: 0,
         carlsenStage: null,
         carlsenCandidates: [],
@@ -490,6 +492,20 @@
         if (parts[3] && parts[3] !== "-") parts[3] = parts[3].toLowerCase();
         return parts.join(" ");
     }
+    function recordCarlsenPosition(rawFEN) {
+        const fen = sanitizeFEN(rawFEN);
+        if (!fen) return;
+        const parts = fen.split(" ");
+        const fullmove = Math.max(1, Number(parts[5]) || 1);
+        const ply = (fullmove - 1) * 2 + (parts[1] === "b" ? 1 : 0);
+        const history = state.carlsenPositionHistory;
+        const last = history[history.length - 1];
+        if (ply < state.carlsenLastPly || (ply === state.carlsenLastPly && last && last !== fen)) history.length = 0;
+        if (!history.length || history[history.length - 1] !== fen) history.push(fen);
+        if (history.length > 8) history.splice(0, history.length - 8);
+        state.carlsenLastPly = ply;
+    }
+
     // --- VISUAL MANAGER ---
     const Visuals = {
         add: (move, type) => {
@@ -1220,6 +1236,7 @@ if (typeof __factory !== "function")
             type: "prior",
             id: state.carlsenRequestId,
             fen,
+            historyFens: state.carlsenPositionHistory.slice(-8).reverse(),
             legalMoves,
             oppoElo: 2700
         });
@@ -3617,6 +3634,7 @@ if (typeof __factory !== "function")
         if (state.board?.game && settings.autoRun) {
             const raw = getRawBoardFEN();
             if (raw) {
+                recordCarlsenPosition(raw);
                 const clean = sanitizeFEN(raw);
                 if (settings.hideAfterMove && state.lastSeenFEN && clean !== state.lastSeenFEN) {
                     Visuals.removeByType('history'); Visuals.removeByType('analysis'); PV.clear();
