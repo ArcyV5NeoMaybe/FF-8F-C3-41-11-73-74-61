@@ -1692,6 +1692,14 @@ if (typeof __factory !== "function")
         const fail = error => {
             state.wittyLoading = false;
             state.wittyReady = false;
+            if (state.wittyWorker) {
+                try { state.wittyWorker.terminate(); } catch (e) {}
+            }
+            if (state.wittyWorkerUrl) {
+                try { URL.revokeObjectURL(state.wittyWorkerUrl); } catch (e) {}
+            }
+            state.wittyWorker = null;
+            state.wittyWorkerUrl = null;
             setEngineStatus("error", error.message || "Witty Alien model download failed.");
             state.lastMoveResult = "Witty Alien policy unavailable; Stockfish 18 remains active.";
             updateUI();
