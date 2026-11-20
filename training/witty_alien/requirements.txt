@@ -1,0 +1,4 @@
+python-chess>=1.999
+numpy>=1.26
+torch>=2.2
+onnx>=1.16
