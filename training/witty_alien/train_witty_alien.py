@@ -204,8 +204,8 @@ def train(args):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--months", type=int, default=36)
-    p.add_argument("--max-games", type=int, default=25000)
-    p.add_argument("--epochs", type=int, default=8)
+    p.add_argument("--max-games", type=int, default=5000)
+    p.add_argument("--epochs", type=int, default=4)
     p.add_argument("--batch-size", type=int, default=128)
     p.add_argument("--lr", type=float, default=0.0003)
     p.add_argument("--threads", type=int, default=4)
