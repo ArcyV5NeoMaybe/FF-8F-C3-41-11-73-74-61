@@ -261,6 +261,21 @@
             hasNNUE: false, hasWDL: false, hasContempt: false, hasMinThink: false,
             defaults: { hashMB: 16, skillLevel: 20 },
         },
+        {
+            id: "carlsen_r4",
+            label: "Human Magnus Carlsen — R4",
+            format: "wasm",
+            cdn: "unpkg",
+            jsUrl: "https://unpkg.com/stockfish@16.0.0/src/stockfish-nnue-16-single.js",
+            wasmUrl: "https://unpkg.com/stockfish@16.0.0/src/stockfish-nnue-16-single.wasm",
+            cacheKey: "carlsen_r4",
+            carlsenStrategy: true,
+            maxDepth: 10,
+            hasHash: false, hasMoveOverhead: false, hasSlowMover: false,
+            hasSkillLevel: false, hasNNUE: false, hasWDL: false,
+            hasContempt: false, hasMinThink: false,
+            defaults: { hashMB: 16 },
+        },
     ];
 
     const getEngineById = (id) => LOCAL_ENGINES.find(e => e.id === id) || LOCAL_ENGINES[0];
