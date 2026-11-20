@@ -1,0 +1,52 @@
+name: Train Witty Alien Policy
+
+on:
+  workflow_dispatch:
+    inputs:
+      months:
+        description: Number of most recent archive months
+        required: true
+        default: '36'
+        type: string
+      max_games:
+        description: Maximum games to parse
+        required: true
+        default: '5000'
+        type: string
+      epochs:
+        description: Training epochs
+        required: true
+        default: '4'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: training/witty_alien/requirements.txt
+      - name: Install dependencies
+        run: pip install -r training/witty_alien/requirements.txt
+      - name: Download games and train policy
+        run: >-
+          python training/witty_alien/train_witty_alien.py
+          --months "${{ inputs.months }}"
+          --max-games "${{ inputs.max_games }}"
+          --epochs "${{ inputs.epochs }}"
+          --cpu
+          --output artifacts/witty-alien
+      - name: Upload model and training report
+        uses: actions/upload-artifact@v4
+        with:
+          name: witty-alien-policy-r1
+          path: artifacts/witty-alien/
+          if-no-files-found: error
+          retention-days: 30
