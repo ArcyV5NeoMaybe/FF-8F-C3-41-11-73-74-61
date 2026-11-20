@@ -1541,6 +1541,23 @@ if (typeof __factory !== "function")
         updateUI();
     }
     function analyzeLocal(fen, depth) {
+        const m = getEngineById(settings.localModelId);
+        if (m.carlsenStrategy) {
+            state.carlsenPendingFen = fen;
+            if (!state.localEngine) {
+                loadLocalEngine();
+                return;
+            }
+            if (!state.carlsenModelReady || !state.carlsenStockfishReady) {
+                if (!state.carlsenWorker && !state.carlsenLoading) loadCarlsenR4Model();
+                state.isThinking = false;
+                state.lastMoveResult = "Loading Human Magnus R4 models and Stockfish 16...";
+                updateUI();
+                return;
+            }
+            runCarlsenR4(fen);
+            return;
+        }
         if (!state.localEngine) {
             loadLocalEngine();
             return;
@@ -1549,7 +1566,6 @@ if (typeof __factory !== "function")
         state.drawFishActive = false;
         state.drawFishCandidates = new Map();
         state.drawFishExpectedLines = 0;
-        const m = getEngineById(settings.localModelId);
         const actualDepth = Math.min(depth, m.maxDepth);
         if (m.drawFishStrategy && typeof state.board?.game?.getLegalMoves !== "function") {
             state.isThinking = false;
@@ -1598,8 +1614,12 @@ if (typeof __factory !== "function")
 
         // Engine signals it's ready — flip status immediately
         if (msg === "uciok" || msg.startsWith("uciok")) {
-            if (state.engineStatus !== "ready") {
-                const m = getEngineById(settings.localModelId || "sf18_05");
+            const m = getEngineById(settings.localModelId || "sf18_05");
+            if (m.carlsenStrategy) {
+                state.carlsenStockfishReady = true;
+                if (state.carlsenModelReady) setEngineStatus("ready", "");
+                else setEngineStatus("loading", "Loading Human Magnus R4 models...");
+            } else if (state.engineStatus !== "ready") {
                 setEngineStatus("ready", "");
                 state.lastMoveResult = `✅ ${m.label} ready.`;
                 updateUI();
@@ -1607,11 +1627,30 @@ if (typeof __factory !== "function")
             return;
         }
         if (msg === "readyok") {
-            if (state.engineStatus !== "ready") {
-                const m = getEngineById(settings.localModelId || "sf18_05");
+            const m = getEngineById(settings.localModelId || "sf18_05");
+            if (m.carlsenStrategy) {
+                state.carlsenStockfishReady = true;
+                if (state.carlsenModelReady) setEngineStatus("ready", "");
+                else setEngineStatus("loading", "Loading Human Magnus R4 models...");
+            } else if (state.engineStatus !== "ready") {
                 setEngineStatus("ready", "");
                 state.lastMoveResult = `✅ ${m.label} ready.`;
                 updateUI();
+            }
+            return;
+        }
+        if (state.carlsenStage === "stockfish" && msg.startsWith("info")) {
+            const match = msg.match(/\\bdepth (\\d+)\\b.*?\\bmultipv (\\d+)\\b.*?\\bscore (cp|mate) (-?\\d+).*?\\bpv (\\S+)/);
+            if (match && Number(match[1]) >= 10) {
+                const type = match[3];
+                const raw = Number(match[4]);
+                const cp = type === "cp" ? raw : (raw > 0 ? 10000 - raw : -10000 - raw);
+                const wdlCp = type === "cp" ? raw : (raw > 0 ? 1 : -1) * (21 - Math.min(10, Math.abs(raw))) * 100;
+                state.carlsenSfLines.set(match[5], {
+                    cp,
+                    expectation: carlsenLichessExpectation(wdlCp),
+                    rank: Number(match[2]) - 1
+                });
             }
             return;
         }
@@ -1688,6 +1727,32 @@ if (typeof __factory !== "function")
                     </div>`;
                 updateUI();
             }
+        }
+        if (msg.startsWith("bestmove") && state.carlsenStage === "stockfish") {
+            const K = 12;
+            const sfE = new Array(K).fill(0);
+            const sfCp = new Array(K).fill(0);
+            const sfRank = new Array(K).fill(-1);
+            const searched = new Array(K).fill(0);
+            state.carlsenCandidates.forEach((move, index) => {
+                const line = state.carlsenSfLines.get(move);
+                if (!line) return;
+                sfE[index] = line.expectation;
+                sfCp[index] = line.cp;
+                sfRank[index] = line.rank;
+                searched[index] = 1;
+            });
+            state.carlsenStage = "rerank";
+            state.localEngine.postMessage("setoption name MultiPV value 1");
+            state.carlsenWorker.postMessage({
+                type: "rerank",
+                id: state.carlsenRequestId,
+                sfE,
+                sfCp,
+                sfRank,
+                searched
+            });
+            return;
         }
         if (msg.startsWith("bestmove")) {
             state.isThinking = !1;
