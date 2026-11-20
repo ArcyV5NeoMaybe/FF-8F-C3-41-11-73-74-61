@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +38,7 @@ private val PieceOutline = Color(0xFF111111)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        StockfishEngine.initialize(filesDir)
         setContent { PocketChessApp() }
     }
 }
@@ -110,11 +112,36 @@ private fun PocketChessApp() {
                                         .background(if (isSelected) Color(0xFFB8C95A) else if (isLight) Cream else Forest)
                                         .clickable {
                                             val from = selected
-                                            if (from != null && targetMove != null) {
+                                            if (from != null && targetMove != null && !thinking) {
                                                 board.doMove(targetMove)
+                                                revision++
                                                 selected = null
-                                                message = "Move played · Engine connection pending"
-                                            } else if (piece.startsWith("WHITE")) {
+                                                val activeGame = gameId
+                                                message = "Thinking · $engineVersion"
+                                                thinking = true
+                                                scope.launch {
+                                                    try {
+                                                        val uci = StockfishEngine.bestMove(engineVersion, board.getFen(), 1200)
+                                                        if (activeGame == gameId) {
+                                                            val botMove = board.legalMoves().firstOrNull {
+                                                                it.from.toString().lowercase() == uci.substring(0, 2) &&
+                                                                    it.to.toString().lowercase() == uci.substring(2, 4)
+                                                            }
+                                                            if (botMove != null) {
+                                                                board.doMove(botMove)
+                                                                revision++
+                                                                message = "Your move · White"
+                                                            } else {
+                                                                message = "Engine returned an invalid move: $uci"
+                                                            }
+                                                        }
+                                                    } catch (error: Exception) {
+                                                        if (activeGame == gameId) message = error.message ?: "Stockfish error"
+                                                    } finally {
+                                                        if (activeGame == gameId) thinking = false
+                                                    }
+                                                }
+                                            } else if (piece.startsWith("WHITE") && !thinking) {
                                                 selected = squareName
                                             } else {
                                                 selected = null
@@ -168,7 +195,10 @@ private fun PocketChessApp() {
                 Spacer(Modifier.weight(1f))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
+                        gameId++
                         board = Board()
+                        revision++
+                        thinking = false
                         selected = null
                         message = "New game · White to move"
                     }, modifier = Modifier.weight(1f)) { Text("New game") }
@@ -179,7 +209,7 @@ private fun PocketChessApp() {
                     }, modifier = Modifier.weight(1f)) { Text("Undo") }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("Stockfish engine connection is still pending", color = Color(0xFF9AA69A), fontSize = 10.sp)
+                Text(if (thinking) "Stockfish is calculating…" else "Stockfish runs on your device after its first download", color = Color(0xFF9AA69A), fontSize = 10.sp)
             }
         }
     }
