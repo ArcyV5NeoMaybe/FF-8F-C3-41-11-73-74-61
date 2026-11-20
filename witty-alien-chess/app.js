@@ -1,6 +1,6 @@
 import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js";
 
-const MODEL_URL = "https://github.com/ArcyV5NeoMaybe/Chess-Engine-Maybe-/releases/download/witty-alien-r1/witty-alien-policy.onnx";
+const MODEL_URL = "https://github.com/ArcyV5NeoMaybe/-/releases/download/witty-alien-r1/witty-alien-policy.onnx";
 const WORKER_URL = "../userscript/engines/witty-alien-worker.js";
 const boardEl = document.querySelector("#board");
 const statusEl = document.querySelector("#game-status");
