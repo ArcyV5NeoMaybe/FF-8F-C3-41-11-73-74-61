@@ -2034,6 +2034,7 @@ if (typeof __factory !== "function")
             const el = document.getElementById(id);
             if (el) el.style.display = visible ? "" : "none";
         };
+        show("rowHash",          !m.carlsenStrategy);
         show("rowMoveOverhead",  m.hasMoveOverhead);
         show("rowSkillLevel",    m.hasSkillLevel && !m.drawFishStrategy);
         show("rowLimitStrength", m.hasNNUE && !m.drawFishStrategy);
@@ -2044,10 +2045,13 @@ if (typeof __factory !== "function")
         // ── Model info panel ──
         const infoEl = document.getElementById("localModelInfo");
         if (infoEl) {
-            const fmtLabel = m.format === "asmjs" ? "asm.js — single JS file (no WASM)" : m.format === "emscripten" ? "Emscripten WASM + UCI Worker" : "WASM + JS (unpkg)";
-            const caps = m.drawFishStrategy
-                ? ["Stockfish 18 NNUE", "MultiPV all legal moves", "Select evaluation nearest 0.00"]
-                : [
+            if (m.carlsenStrategy) {
+                infoEl.innerHTML = "<b>Model:</b> Carlsen R4 Prior + Reranker<br><b>Policy:</b> Temperature 115 / Top-P 85<br><b>Search:</b> Stockfish 16, depth 10, top 12, Threads 1, Hash 16 MB<br><b>History:</b> current FEN padded to 8 positions";
+            } else {
+                const fmtLabel = m.format === "asmjs" ? "asm.js — single JS file (no WASM)" : m.format === "emscripten" ? "Emscripten WASM + UCI Worker" : "WASM + JS (unpkg)";
+                const caps = m.drawFishStrategy
+                    ? ["Stockfish 18 NNUE", "MultiPV all legal moves", "Select evaluation nearest 0.00"]
+                    : [
                     m.hasNNUE         ? "NNUE" : "HCE (classical eval)",
                     m.hasSkillLevel   ? "Skill Level" : null,
                     m.hasNNUE         ? "Elo Limit" : null,
@@ -2056,20 +2060,22 @@ if (typeof __factory !== "function")
                     m.hasSlowMover    ? "Slow Mover" : null,
                     m.hasMoveOverhead ? "Move Overhead" : null,
                 ].filter(Boolean);
-            infoEl.innerHTML =
-                `<b>Format:</b> ${fmtLabel}<br>` +
-                `<b>Max Depth:</b> ${m.maxDepth}<br>` +
-                `<b>Options:</b> ${caps}<br>` +
-                `<b>JS:</b> ${m.jsUrl || "(bundled @resource)"}<br>` +
-                (m.wasmUrl ? `<b>WASM:</b> ${m.wasmUrl}` : "<b>WASM:</b> N/A");
+                infoEl.innerHTML =
+                    `<b>Format:</b> ${fmtLabel}<br>` +
+                    `<b>Max Depth:</b> ${m.maxDepth}<br>` +
+                    `<b>Options:</b> ${caps}<br>` +
+                    `<b>JS:</b> ${m.jsUrl || "(bundled @resource)"}<br>` +
+                    (m.wasmUrl ? `<b>WASM:</b> ${m.wasmUrl}` : "<b>WASM:</b> N/A");
+            }
         }
 
         // ── Source info box ──
         const srcEl = document.getElementById("localSrcInfo");
         if (srcEl) {
-            srcEl.innerHTML =
-                `<b>JS:</b> ${m.jsUrl || "(bundled @resource)"}<br>` +
-                (m.wasmUrl ? `<b>WASM:</b> ${m.wasmUrl}` : "<b>WASM:</b> N/A — asm.js engine");
+            srcEl.innerHTML = m.carlsenStrategy
+                ? "<b>Prior:</b> r4-prior.onnx<br><b>Reranker:</b> r4-reranker.onnx<br><b>Worker:</b> ONNX Runtime Web"
+                : `<b>JS:</b> ${m.jsUrl || "(bundled @resource)"}<br>` +
+                  (m.wasmUrl ? `<b>WASM:</b> ${m.wasmUrl}` : "<b>WASM:</b> N/A — asm.js engine");
         }
 
         // ── Depth cap ──
