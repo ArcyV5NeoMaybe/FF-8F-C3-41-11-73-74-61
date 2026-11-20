@@ -30,7 +30,7 @@ def request_text(url):
 def download_archives(out_dir, months):
     out_dir.mkdir(parents=True, exist_ok=True)
     index = json.loads(request_text(API + "/games/archives"))
-    archives = index.get("archives", [])[-months:]
+    archives = list(reversed(index.get("archives", [])[-months:]))
     paths = []
     for archive_url in archives:
         year, month = archive_url.rstrip("/").split("/")[-2:]
@@ -79,10 +79,10 @@ def collect_positions(paths, max_games, seed):
                 game = chess.pgn.read_game(handle)
                 if game is None: break
                 seen += 1
-                if max_games and seen > max_games: break
                 white = game.headers.get("White", "").casefold()
                 black = game.headers.get("Black", "").casefold()
                 if USERNAME not in (white, black): continue
+                if max_games and used >= max_games: break
                 if game.headers.get("Variant", "Standard").casefold() not in ("standard", "chess"):
                     continue
                 witty_white = white == USERNAME
@@ -101,7 +101,7 @@ def collect_positions(paths, max_games, seed):
                     vx.extend(gx); vy.extend(gy)
                 else:
                     tx.extend(gx); ty.extend(gy)
-            if max_games and seen >= max_games: break
+            if max_games and used >= max_games: break
     if not tx or not vx:
         raise RuntimeError("Not enough Witty Alien games for train/validation split.")
     print(f"Games parsed: {seen}; Witty games: {used}; positions: {positions}")
