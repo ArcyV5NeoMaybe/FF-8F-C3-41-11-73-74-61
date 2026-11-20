@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only; R4 model inference adapted from eugenecustodio/carlsen-style-maia. */
 let priorSession = null;
 let rerankerSession = null;
+let hiddenOutputName = null;
 let active = null;
 let loading = false;
 
@@ -112,6 +113,17 @@ async function initialize(data) {
         const options = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
         priorSession = await ort.InferenceSession.create(new Uint8Array(data.prior), options);
         rerankerSession = await ort.InferenceSession.create(new Uint8Array(data.reranker), options);
+        const requiredPriorInputs = ["tokens", "elo_self", "elo_oppo"];
+        const requiredPriorOutputs = ["logits_move", "logits_value"];
+        const requiredRerankerInputs = ["logits", "legal", "hidden", "cand", "valid", "sf_e", "sf_cp", "sf_rank", "searched", "tc"];
+        const missing = [
+            ...requiredPriorInputs.filter(name => !priorSession.inputNames.includes(name)),
+            ...requiredPriorOutputs.filter(name => !priorSession.outputNames.includes(name)),
+            ...requiredRerankerInputs.filter(name => !rerankerSession.inputNames.includes(name))
+        ];
+        hiddenOutputName = priorSession.outputNames.find(name => !requiredPriorOutputs.includes(name));
+        if (missing.length || !hiddenOutputName)
+            throw new Error("Incompatible Carlsen R4 ONNX signatures: " + (missing.join(", ") || "hidden output missing"));
         postMessage({
             type: "ready",
             priorInputs: priorSession.inputNames,
@@ -141,7 +153,7 @@ async function predictPrior(data) {
         const outputs = await priorSession.run(feeds);
         const logitsTensor = outputs.logits_move;
         const valueTensor = outputs.logits_value;
-        const hiddenTensor = outputs[priorSession.outputNames[2]];
+        const hiddenTensor = outputs[hiddenOutputName];
         const logits = Float32Array.from(logitsTensor.data);
         const order = indices.map((index, position) => ({ index, position, score: logits[index] }))
             .sort((a, b) => b.score - a.score)
