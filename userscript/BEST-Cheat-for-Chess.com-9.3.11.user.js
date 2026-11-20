@@ -296,6 +296,17 @@
         moveTargetTime: 0,
         calculatedDelay: 0,
         localEngine: null,
+        carlsenWorker: null,
+        carlsenWorkerUrl: null,
+        carlsenLoading: false,
+        carlsenModelReady: false,
+        carlsenStockfishReady: false,
+        carlsenPendingFen: null,
+        carlsenFen: "",
+        carlsenRequestId: 0,
+        carlsenStage: null,
+        carlsenCandidates: [],
+        carlsenSfLines: new Map(),
         engineLoadingInProgress: !1,
         engineStatus: "not_installed",
         engineStatusMsg: "",
@@ -866,6 +877,13 @@
     function sendEngineInitCommands(eng) {
         const m = getEngineById(eng || settings.localModelId);
         const cmds = ["ucinewgame"];
+        if (m.carlsenStrategy) {
+            cmds.push("setoption name Threads value 1");
+            cmds.push("setoption name Hash value 16");
+            cmds.push("setoption name MultiPV value 1");
+            cmds.forEach(c => state.localEngine.postMessage(c));
+            return;
+        }
         if (m.hasHash)         cmds.push(`setoption name Hash value ${settings.localHashMB}`);
         if (m.hasMoveOverhead) cmds.push(`setoption name ${m.moveOverheadOptionName || "Move Overhead"} value ${settings.localMoveOverhead}`);
         if (m.hasSlowMover)    cmds.push(`setoption name Slow Mover value ${settings.localSlowMover}`);
@@ -1008,15 +1026,13 @@ if (typeof __factory !== "function")
 
     function finalizeEngine(modelId) {
         state.engineLoadingInProgress = false;
-        // Don't set ready yet — wait for uciok from the engine
         setEngineStatus("loading", "Initializing...");
         const m = getEngineById(modelId);
         console.log(`[SF Engine] ${m.label} worker built, sending uci...`);
-        // uci handshake → engine replies uciok → handleLocalMessage flips to ready
         state.localEngine.postMessage("uci");
-        // Send all init options after uci (engine queues them internally)
         sendEngineInitCommands(modelId);
         state.localEngine.postMessage("isready");
+        if (m.carlsenStrategy) loadCarlsenR4Model();
         updateUI();
         updateLocalSettingsUI();
     }
