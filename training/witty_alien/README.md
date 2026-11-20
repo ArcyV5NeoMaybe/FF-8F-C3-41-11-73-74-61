@@ -18,7 +18,7 @@ Python 3.10+ is recommended.
     python -m venv .venv
     source .venv/bin/activate
     pip install -r training/witty_alien/requirements.txt
-    python training/witty_alien/train_witty_alien.py --months 36 --max-games 25000 --epochs 8
+    python training/witty_alien/train_witty_alien.py --months 36 --max-games 5000 --epochs 4
 
 On Windows, activate with .venv\\Scripts\\activate.
 
