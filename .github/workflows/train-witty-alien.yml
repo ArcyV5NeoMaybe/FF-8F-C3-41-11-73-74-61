@@ -11,12 +11,12 @@ on:
       max_games:
         description: Maximum games to parse
         required: true
-        default: '25000'
+        default: '5000'
         type: string
       epochs:
         description: Training epochs
         required: true
-        default: '8'
+        default: '4'
         type: string
 
 permissions:
