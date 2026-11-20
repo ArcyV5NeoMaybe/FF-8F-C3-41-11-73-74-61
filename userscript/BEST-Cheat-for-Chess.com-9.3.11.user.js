@@ -31,6 +31,7 @@
         LOOP_MS: 50,
         API: { MAX_DEPTH: 18, MAX_TIME: 2000 }
     };
+    const DRAWFISH_RANK_MOVETIME_MS = 800;
     const PIECE_IMGS = {
         p: "https://upload.wikimedia.org/wikipedia/commons/c/c7/Chess_pdt45.svg",
         r: "https://upload.wikimedia.org/wikipedia/commons/f/ff/Chess_rdt45.svg",
@@ -177,7 +178,22 @@
         },
         {
             id: "drawfish",
-            label: "Drawfish (WASM)",
+            label: "DrawFish (0.00 Strategy)",
+            format: "wasm",
+            cdn: "unpkg",
+            jsUrl: "https://unpkg.com/stockfish@18.0.5/bin/stockfish-18-single.js",
+            wasmUrl: "https://unpkg.com/stockfish@18.0.5/bin/stockfish-18-single.wasm",
+            cacheKey: "drawfish_ranker_sf18",
+            drawFishStrategy: true,
+            maxDepth: 25,
+            hasHash: true, hasMoveOverhead: true,
+            hasSlowMover: false, hasSkillLevel: true, skillMin: 0, skillMax: 20,
+            hasNNUE: true, hasWDL: true, hasContempt: false, hasMinThink: true,
+            defaults: { hashMB: 64, moveOverhead: 100, skillLevel: 20, limitStrength: false, elo: 3190, showWDL: false, minThinkTime: 20 },
+        },
+        {
+            id: "drawfish_stalemate",
+            label: "Drawfish (Stalemate Wins)",
             format: "emscripten",
             factoryName: "createDrawfish",
             jsUrl: "https://raw.githubusercontent.com/ArcyV5NeoMaybe/-/feature/drawfish-patricia-wasm/dist/drawfish.js",
@@ -279,6 +295,8 @@
         localMate: null,
         localPV: null,
         localDepth: null,
+        drawFishActive: false,
+        drawFishCandidates: new Map(),
         history: [],
         hasSavedCurrentGameResult: !1,
         lastSeenFEN: "",
@@ -1320,11 +1338,34 @@ if (typeof __factory !== "function")
             return;
         }
         state.localEval = null; state.localMate = null; state.localPV = null; state.localDepth = null;
+        state.drawFishActive = false;
+        state.drawFishCandidates = new Map();
         const m = getEngineById(settings.localModelId);
         const actualDepth = Math.min(depth, m.maxDepth);
-        const cmds = [`position fen ${fen}`, `go depth ${actualDepth}`];
-        state.lastPayload = `Worker CMDs:\n${cmds.join("\n")}`;
-        state.ui.liveOutput.innerHTML = "⚡ Local SF18 Analysis...";
+        const legalMoves = m.drawFishStrategy && state.board?.game?.getLegalMoves
+            ? state.board.game.getLegalMoves()
+            : [];
+        const useDrawFish = !!(m.drawFishStrategy && legalMoves.length > 1);
+        const cmds = [];
+        if (useDrawFish) {
+            const multiPV = Math.min(250, legalMoves.length);
+            state.drawFishActive = true;
+            cmds.push("setoption name UCI_LimitStrength value false");
+            cmds.push("setoption name Skill Level value 20");
+            cmds.push(`setoption name MultiPV value ${multiPV}`);
+            cmds.push(`position fen ${fen}`);
+            cmds.push(`go movetime ${DRAWFISH_RANK_MOVETIME_MS}`);
+            state.lastPayload = `DrawFish: rank ${multiPV} legal moves\n${cmds.join("\n")}`;
+            state.ui.liveOutput.innerHTML = `🤝 DrawFish is comparing ${multiPV} legal moves for the evaluation closest to 0.00...`;
+        } else {
+            cmds.push("setoption name MultiPV value 1");
+            cmds.push(`position fen ${fen}`);
+            cmds.push(`go depth ${actualDepth}`);
+            state.lastPayload = `Worker CMDs:\n${cmds.join("\n")}`;
+            state.ui.liveOutput.innerHTML = m.drawFishStrategy
+                ? "🤝 DrawFish: only one legal move remains."
+                : "⚡ Local engine analysis...";
+        }
         updateUI();
         cmds.forEach((cmd) => state.localEngine.postMessage(cmd));
     }
@@ -1353,8 +1394,35 @@ if (typeof __factory !== "function")
             }
             return;
         }
+        if (state.drawFishActive && msg.startsWith("info")) {
+            const match = msg.match(/\\bdepth (\\d+)\\b.*?\\bmultipv (\\d+)\\b.*?\\bscore (cp|mate) (-?\\d+).*?\\bpv (\\S+)/);
+            if (match) {
+                const depth = parseInt(match[1], 10);
+                const index = parseInt(match[2], 10);
+                const type = match[3];
+                const rawScore = parseInt(match[4], 10);
+                const score = type === "cp"
+                    ? rawScore
+                    : rawScore > 0 ? 100000 - rawScore : -100000 - rawScore;
+                const previous = state.drawFishCandidates.get(index);
+                if (!previous || depth >= previous.depth) {
+                    state.drawFishCandidates.set(index, {
+                        move: match[5],
+                        pv: match[5] ? msg.match(/\\bpv (.*)/)?.[1] || match[5] : match[5],
+                        score,
+                        rawScore,
+                        type,
+                        depth
+                    });
+                }
+            }
+            const duration = ((performance.now() - state.analysisStartTime) / 1000).toFixed(2);
+            state.lastLiveResult = `🤝 DrawFish comparing moves — ${state.drawFishCandidates.size} candidates recorded (${duration}s)`;
+            updateUI();
+            return;
+        }
         if (msg.startsWith("info") && msg.includes("depth") && msg.includes("score")) {
-            const depthMatch = msg.match(/depth (\d+)/);
+            const depthMatch = msg.match(/depth (\\d+)/);
             const scoreMatch = msg.match(/score (cp|mate) (-?\d+)/);
             const pvMatch = msg.match(/ pv (.*)/);
             if (depthMatch && scoreMatch) {
@@ -1397,6 +1465,47 @@ if (typeof __factory !== "function")
             state.isThinking = !1;
             const parts = msg.split(" ");
             const bestMove = parts[1];
+            if (state.drawFishActive) {
+                state.drawFishActive = false;
+                state.localEngine.postMessage("setoption name MultiPV value 1");
+                const ranked = [...state.drawFishCandidates.values()].sort((a, b) => b.score - a.score);
+                let choice = ranked[0] || null;
+                for (const candidate of ranked) {
+                    if (Math.abs(candidate.score) < Math.abs(choice.score)) choice = candidate;
+                }
+                if (choice) {
+                    const sideToMove = (state.lastSentFEN || "").split(" ")[1] || "w";
+                    const sign = sideToMove === "b" ? -1 : 1;
+                    const duration = ((performance.now() - state.analysisStartTime) / 1000).toFixed(2);
+                    const pv = (choice.pv || choice.move).split(/\\s+/);
+                    const evalScore = choice.type === "cp" ? sign * choice.rawScore / 100 : null;
+                    const mate = choice.type === "mate" ? sign * choice.rawScore : null;
+                    state.localEval = evalScore;
+                    state.localMate = mate;
+                    state.localPV = pv.join(" ");
+                    state.localDepth = choice.depth;
+                    processBestMove(
+                        choice.move,
+                        evalScore,
+                        mate,
+                        pv,
+                        null,
+                        duration,
+                        choice.depth,
+                        true
+                    );
+                    state.lastMoveResult = `🤝 DrawFish: ${choice.move} (nearest eval ${choice.type === "cp" ? (choice.rawScore >= 0 ? "+" : "") + (choice.rawScore / 100).toFixed(2) : "M" + Math.abs(choice.rawScore)})`;
+                } else if (bestMove && bestMove !== "(none)") {
+                    const duration = ((performance.now() - state.analysisStartTime) / 1000).toFixed(2);
+                    processBestMove(bestMove, state.localEval, state.localMate, state.localPV ? state.localPV.split(" ") : null, null, duration, state.localDepth, true);
+                    state.lastMoveResult = "🤝 DrawFish fallback: no MultiPV candidates received.";
+                } else {
+                    state.lastMoveResult = "⚠️ DrawFish could not find a legal move.";
+                }
+                state.drawFishCandidates = new Map();
+                updateUI();
+                return;
+            }
             if (bestMove && bestMove !== "(none)") {
                 const duration = ((performance.now() - state.analysisStartTime) / 1000).toFixed(2);
                 processBestMove(bestMove, state.localEval, state.localMate, state.localPV ? state.localPV.split(" ") : null, null, duration, state.localDepth, true);
