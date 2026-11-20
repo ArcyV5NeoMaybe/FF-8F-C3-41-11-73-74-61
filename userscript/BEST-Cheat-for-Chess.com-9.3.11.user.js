@@ -1342,9 +1342,19 @@ if (typeof __factory !== "function")
         state.drawFishCandidates = new Map();
         const m = getEngineById(settings.localModelId);
         const actualDepth = Math.min(depth, m.maxDepth);
-        const legalMoves = m.drawFishStrategy && state.board?.game?.getLegalMoves
-            ? state.board.game.getLegalMoves()
-            : [];
+        if (m.drawFishStrategy && typeof state.board?.game?.getLegalMoves !== "function") {
+            state.isThinking = false;
+            state.lastMoveResult = "⚠️ DrawFish cannot read the legal moves from this Chess.com board.";
+            updateUI();
+            return;
+        }
+        const legalMoves = m.drawFishStrategy ? state.board.game.getLegalMoves() : [];
+        if (m.drawFishStrategy && legalMoves.length === 0) {
+            state.isThinking = false;
+            state.lastMoveResult = "⚠️ DrawFish found no legal moves.";
+            updateUI();
+            return;
+        }
         const useDrawFish = !!(m.drawFishStrategy && legalMoves.length > 1);
         const cmds = [];
         if (useDrawFish) {
@@ -1495,12 +1505,8 @@ if (typeof __factory !== "function")
                         true
                     );
                     state.lastMoveResult = `🤝 DrawFish: ${choice.move} (nearest eval ${choice.type === "cp" ? (choice.rawScore >= 0 ? "+" : "") + (choice.rawScore / 100).toFixed(2) : "M" + Math.abs(choice.rawScore)})`;
-                } else if (bestMove && bestMove !== "(none)") {
-                    const duration = ((performance.now() - state.analysisStartTime) / 1000).toFixed(2);
-                    processBestMove(bestMove, state.localEval, state.localMate, state.localPV ? state.localPV.split(" ") : null, null, duration, state.localDepth, true);
-                    state.lastMoveResult = "🤝 DrawFish fallback: no MultiPV candidates received.";
                 } else {
-                    state.lastMoveResult = "⚠️ DrawFish could not find a legal move.";
+                    state.lastMoveResult = "⚠️ DrawFish received no ranked candidates; it will not substitute a winning move.";
                 }
                 state.drawFishCandidates = new Map();
                 updateUI();
@@ -1737,9 +1743,9 @@ if (typeof __factory !== "function")
             if (el) el.style.display = visible ? "" : "none";
         };
         show("rowMoveOverhead",  m.hasMoveOverhead);
-        show("rowSkillLevel",    m.hasSkillLevel);
-        show("rowLimitStrength", m.hasNNUE);
-        show("rowWDL",           m.hasWDL);
+        show("rowSkillLevel",    m.hasSkillLevel && !m.drawFishStrategy);
+        show("rowLimitStrength", m.hasNNUE && !m.drawFishStrategy);
+        show("rowWDL",           m.hasWDL && !m.drawFishStrategy);
         show("rowSlowMover",     m.hasSlowMover);
         show("rowContempt",      m.hasContempt);
 
@@ -1747,15 +1753,17 @@ if (typeof __factory !== "function")
         const infoEl = document.getElementById("localModelInfo");
         if (infoEl) {
             const fmtLabel = m.format === "asmjs" ? "asm.js — single JS file (no WASM)" : m.format === "emscripten" ? "Emscripten WASM + UCI Worker" : "WASM + JS (unpkg)";
-            const caps = [
-                m.hasNNUE         ? "NNUE" : "HCE (classical eval)",
-                m.hasSkillLevel   ? "Skill Level" : null,
-                m.hasNNUE         ? "Elo Limit" : null,
-                m.hasWDL          ? "WDL" : null,
-                m.hasContempt     ? "Contempt" : null,
-                m.hasSlowMover    ? "Slow Mover" : null,
-                m.hasMoveOverhead ? "Move Overhead" : null,
-            ].filter(Boolean).join(" · ");
+            const caps = m.drawFishStrategy
+                ? ["Stockfish 18 NNUE", "MultiPV all legal moves", "Select evaluation nearest 0.00"]
+                : [
+                    m.hasNNUE         ? "NNUE" : "HCE (classical eval)",
+                    m.hasSkillLevel   ? "Skill Level" : null,
+                    m.hasNNUE         ? "Elo Limit" : null,
+                    m.hasWDL          ? "WDL" : null,
+                    m.hasContempt     ? "Contempt" : null,
+                    m.hasSlowMover    ? "Slow Mover" : null,
+                    m.hasMoveOverhead ? "Move Overhead" : null,
+                ].filter(Boolean);
             infoEl.innerHTML =
                 `<b>Format:</b> ${fmtLabel}<br>` +
                 `<b>Max Depth:</b> ${m.maxDepth}<br>` +
