@@ -1686,9 +1686,9 @@ if (typeof __factory !== "function")
     function loadWittyAlienPolicy() {
         if (state.wittyWorker || state.wittyLoading) return;
         state.wittyLoading = true;
-        setEngineStatus("loading", "Loading Witty Alien trained policy (first download is about 350 MB)...");
+        setEngineStatus("loading", "Loading Witty Alien trained policy (first download is about 164 MiB)...");
         const modelUrl = "https://github.com/ArcyV5NeoMaybe/-/releases/download/witty-alien-r1/witty-alien-policy.onnx";
-        const workerUrl = "https://raw.githubusercontent.com/ArcyV5NeoMaybe/-/feature/witty-alien-r1-integration/userscript/engines/witty-alien-worker.js";
+        const workerUrl = "https://raw.githubusercontent.com/ArcyV5NeoMaybe/-/feature/drawfish-patricia-wasm/userscript/engines/witty-alien-worker.js";
         const fail = error => {
             state.wittyLoading = false;
             state.wittyReady = false;
