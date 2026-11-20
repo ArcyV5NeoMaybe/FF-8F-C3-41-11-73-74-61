@@ -1640,7 +1640,15 @@ if (typeof __factory !== "function")
         if (data.type === "error") {
             state.wittyLoading = false;
             state.wittyReady = false;
-            setEngineStatus("error", data.message || "Witty Alien policy failed.");
+            if (state.wittyWorker) {
+                try { state.wittyWorker.terminate(); } catch (e) {}
+            }
+            if (state.wittyWorkerUrl) {
+                try { URL.revokeObjectURL(state.wittyWorkerUrl); } catch (e) {}
+            }
+            state.wittyWorker = null;
+            state.wittyWorkerUrl = null;
+            setEngineStatus("error", data.message || "Witty Alien policy failed; Stockfish fallback is active.");
             updateUI();
             return;
         }
@@ -1655,7 +1663,14 @@ if (typeof __factory !== "function")
             });
             if (!match) {
                 state.isThinking = false;
-                state.lastMoveResult = "Witty Alien returned a move that is no longer legal; using Stockfish fallback.";
+                state.wittyReady = false;
+                try { state.wittyWorker.terminate(); } catch (e) {}
+                if (state.wittyWorkerUrl) {
+                    try { URL.revokeObjectURL(state.wittyWorkerUrl); } catch (e) {}
+                }
+                state.wittyWorker = null;
+                state.wittyWorkerUrl = null;
+                state.lastMoveResult = "Witty Alien policy move was stale; using Stockfish fallback.";
                 updateUI();
                 analyzeLocal(data.fen, settings.depth);
                 return;
