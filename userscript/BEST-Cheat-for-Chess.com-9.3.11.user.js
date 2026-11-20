@@ -1403,6 +1403,7 @@ if (typeof __factory !== "function")
         });
     }
     function reinstallEngine() {
+        stopCarlsenWorker();
         if (state.localEngine) {
             try { state.localEngine.terminate(); } catch (e) {}
             state.localEngine = null;
@@ -1413,15 +1414,26 @@ if (typeof __factory !== "function")
         openCache((dbErr, db) => {
             if (!db) { loadLocalEngine(); return; }
             // Delete both JS and WASM cache entries, then reload
-            deleteCache(db, m.cacheKey + "_js",   () =>
-                deleteCache(db, m.cacheKey + "_wasm", () =>
-                    deleteCache(db, m.cacheKey, () => loadLocalEngine()) // legacy key too
-                )
-            );
+            if (m.carlsenStrategy) {
+                deleteCache(db, "carlsen_r4_prior", () =>
+                    deleteCache(db, "carlsen_r4_reranker", () =>
+                        deleteCache(db, m.cacheKey + "_js", () =>
+                            deleteCache(db, m.cacheKey + "_wasm", () => loadLocalEngine())
+                        )
+                    )
+                );
+            } else {
+                deleteCache(db, m.cacheKey + "_js", () =>
+                    deleteCache(db, m.cacheKey + "_wasm", () =>
+                        deleteCache(db, m.cacheKey, () => loadLocalEngine())
+                    )
+                );
+            }
         });
     }
 
     function uninstallEngine() {
+        stopCarlsenWorker();
         if (state.localEngine) {
             try { state.localEngine.terminate(); } catch (e) {}
             state.localEngine = null;
@@ -1430,11 +1442,21 @@ if (typeof __factory !== "function")
         const m = getEngineById(settings.localModelId);
         openCache((dbErr, db) => {
             if (!db) { setEngineStatus("not_installed", ""); return; }
-            deleteCache(db, m.cacheKey + "_js",   () =>
-                deleteCache(db, m.cacheKey + "_wasm", () =>
-                    deleteCache(db, m.cacheKey, () => setEngineStatus("not_installed", ""))
-                )
-            );
+            if (m.carlsenStrategy) {
+                deleteCache(db, "carlsen_r4_prior", () =>
+                    deleteCache(db, "carlsen_r4_reranker", () =>
+                        deleteCache(db, m.cacheKey + "_js", () =>
+                            deleteCache(db, m.cacheKey + "_wasm", () => setEngineStatus("not_installed", ""))
+                        )
+                    )
+                );
+            } else {
+                deleteCache(db, m.cacheKey + "_js", () =>
+                    deleteCache(db, m.cacheKey + "_wasm", () =>
+                        deleteCache(db, m.cacheKey, () => setEngineStatus("not_installed", ""))
+                    )
+                );
+            }
         });
         state.lastMoveResult = "Local engine uninstalled.";
         updateUI();
@@ -3111,6 +3133,7 @@ if (typeof __factory !== "function")
         const localModelSel = document.getElementById("localModelSel");
         localModelSel.onchange = (e) => {
             const newId = e.target.value;
+            stopCarlsenWorker();
             // Shut down any currently running engine
             if (state.localEngine) {
                 try { state.localEngine.terminate(); } catch(_) {}
