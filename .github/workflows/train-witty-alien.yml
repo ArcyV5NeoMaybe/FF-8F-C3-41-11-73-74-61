@@ -20,7 +20,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   train:
@@ -50,3 +50,15 @@ jobs:
           path: artifacts/witty-alien/
           if-no-files-found: error
           retention-days: 30
+      - name: Publish trained ONNX model as a release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: witty-alien-r1
+          name: Witty Alien Policy R1
+          body: Trained Witty Alien move-imitation policy. This is a supervised policy model, not an official engine or Elo rating.
+          files: |
+            artifacts/witty-alien/witty-alien-policy.onnx
+            artifacts/witty-alien/metadata.json
+          overwrite_files: true
+          make_latest: false
+          fail_on_unmatched_files: true
