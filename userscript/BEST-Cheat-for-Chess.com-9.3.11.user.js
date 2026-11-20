@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name          BEST Cheat for Chess.com (Stockfish + Drawfish + Patricia + Human Magnus)
+// @name          BEST Cheat for Chess.com (Stockfish + Drawfish + Patricia + Human Magnus + Witty Alien)
 // @namespace     http://tampermonkey.net/
-// @version       9.3.15
-// @description   Chess.com analysis userscript with Stockfish, Drawfish, Patricia, and Human Magnus R4 local engine options.
+// @version       9.3.16
+// @description   Chess.com analysis userscript with Stockfish, Drawfish, Patricia, Human Magnus R4, and Witty Alien opening-book options.
 // @author        Ech0
 // @copyright     2025, Ech0
 // @license       MIT
@@ -275,6 +275,21 @@
             hasSkillLevel: false, hasNNUE: false, hasWDL: false,
             hasContempt: false, hasMinThink: false,
             defaults: { hashMB: 16 },
+        },
+        {
+            id: "witty_alien",
+            label: "Witty Alien — Alien Gambit Style",
+            cdn: "unpkg",
+            format: "wasm",
+            jsUrl: "https://unpkg.com/stockfish@18.0.5/bin/stockfish-18-single.js",
+            wasmUrl: "https://unpkg.com/stockfish@18.0.5/bin/stockfish-18-single.wasm",
+            cacheKey: "witty_alien_sf18",
+            wittyAlienStrategy: true,
+            maxDepth: 25,
+            hasHash: true, hasMoveOverhead: true,
+            hasSlowMover: false, hasSkillLevel: true,
+            hasNNUE: true, hasWDL: true, hasContempt: false, hasMinThink: true,
+            defaults: { hashMB: 64, moveOverhead: 100, skillLevel: 20, limitStrength: false, elo: 3190, showWDL: false, minThinkTime: 20 },
         },
     ];
 
@@ -1579,6 +1594,34 @@ if (typeof __factory !== "function")
         } catch (e) { triggerFallback(); }
         updateUI();
     }
+    const WITTY_ALIEN_BOOK = new Map([
+        ["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -", "e2e4"],
+        ["rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -", "d2d4"],
+        ["rnbqkbnr/pp1ppppp/2p5/8/3PP3/8/PPP2PPP/RNBQKBNR w KQkq d3", "b1d2"],
+        ["rnbqkbnr/pp2pppp/2p5/8/3Pp3/8/PPPN1PPP/R1BQKBNR w KQkq -", "d2e4"],
+        ["rnbqkb1r/pp2pppp/2p2n2/8/3PN3/8/PPP2PPP/R1BQKBNR w KQkq -", "e4g5"],
+        ["rnbqkb1r/pp2ppp1/2p2n1p/6N1/3P4/8/PPP2PPP/R1BQKBNR w KQkq -", "g5f7"],
+    ]);
+
+    function getWittyAlienBookMove(fen) {
+        const key = String(fen || "").split(" ").slice(0, 4).join(" ");
+        return WITTY_ALIEN_BOOK.get(key) || null;
+    }
+
+    function tryWittyAlienBookMove(fen) {
+        const move = getWittyAlienBookMove(fen);
+        if (!move || !state.board?.game || state.board.game.getTurn() !== state.board.game.getPlayingAs()) return false;
+        if (state.board.game.getPlayingAs() !== 1) return false;
+        const legal = state.board.game.getLegalMoves().some(m => m.from === move.slice(0, 2) && m.to === move.slice(2, 4));
+        if (!legal) return false;
+        state.isThinking = false;
+        state.lastPayload = "Witty Alien opening book\n" + move + "\nFallback: Stockfish 18 when the opponent deviates.";
+        processBestMove(move, null, null, [move], null, 0, null, true);
+        state.lastMoveResult = "👽 Witty Alien book: " + move;
+        updateUI();
+        return true;
+    }
+
     function analyzeLocal(fen, depth) {
         const m = getEngineById(settings.localModelId);
         if (m.carlsenStrategy) {
@@ -1601,6 +1644,7 @@ if (typeof __factory !== "function")
             loadLocalEngine();
             return;
         }
+        if (m.wittyAlienStrategy && tryWittyAlienBookMove(fen)) return;
         state.localEval = null; state.localMate = null; state.localPV = null; state.localDepth = null;
         state.drawFishActive = false;
         state.drawFishCandidates = new Map();
