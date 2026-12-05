@@ -39,7 +39,7 @@ To set the level through UCI, send `setoption name Skill Level value 10`. You ca
 - The ONNX policy is experimental and disabled by default until its input/output names, tensor layout, and move-index mapping are verified against the model itself.
 - When explicitly enabled, the policy only reorders legal root moves; the search/evaluation still decides the final move.
 - The engine's own legal-move search works without downloading the policy or contacting a model host.
-- A dedicated Alien Gambit diagnostic now tests the critical sacrifice position and several Black deviations. This is a test harness, not yet an automatic opening book or a guarantee that Vortex will choose the sacrifice.
+- A narrow Alien Gambit opening-book rule recognizes the exact accepted position after `...h6` and selects the legal `Nxf7` sacrifice. It does not force the sacrifice after Black deviates; those positions return to normal search. The rule can be disabled with `useOpeningBook: false` in the search API.
 - This is an early prototype, not Stockfish-strength, and no Elo is claimed. The Vortex 1.0 version line remains active while correctness, search strength, evaluation, and test coverage are improved; internal maintenance commits do not imply a 2.0 release.
 
 ## Run locally
@@ -65,7 +65,7 @@ npm run uci
 5. Black avoids `...h6` with `5...Nd7`.
 6. Black challenges the center with `5...e6`.
 
-The test records Vortex's first move, whether it chooses `Nxf7` in the two accepted Alien Gambit positions, the final result, termination reason, and PGN. The prepared moves are intentionally supplied to isolate the critical decision and test responses to deviations; this does **not** yet prove Vortex can independently select the Caro-Kann and reach the gambit from the initial position.
+The test records Vortex's first move, whether it chooses `Nxf7` in the two accepted Alien Gambit positions, the final result, termination reason, and PGN. The opening-book rule currently recognizes the exact accepted board position; the two move orders transpose to that same position. It deliberately does not force `Nxf7` in the four deviation scenarios. The prepared moves are intentionally supplied to isolate the critical decision and test responses to deviations; this does **not** yet prove Vortex can independently select the Caro-Kann and reach the gambit from the initial position.
 
 Vortex and Stockfish receive matching per-move time budgets. Stockfish's UCI identity, skill setting, thread count, and hash size are recorded. Games that hit the move limit are marked **unfinished**, not silently counted as draws. The diagnostic is useful for checking opening behavior and adaptation, but it is not an Elo test and cannot establish a FIDE title level.
 
