@@ -1,0 +1,32 @@
+name: Witty Alien Engine CI
+
+on:
+  push:
+    branches:
+      - witty-alien-engine-r1
+    paths:
+      - "engine/**"
+      - ".github/workflows/witty-alien-engine.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "engine/**"
+  workflow_dispatch:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: engine/package-lock.json
+      - run: npm install
+      - run: npm test
+      - run: npm run build
