@@ -27,6 +27,11 @@ const puzzles = [
     theme: "Fork",
     fen: "q3k3/8/8/1N6/8/8/8/4K3 w - - 0 1",
     expectedMove: "b5c7",
+    followUp: ["e8d8", "c7a8"],
+    verifyLine(line) {
+      return line.length === 3 && line[1].color === "b" &&
+        line[2].from === "c7" && line[2].to === "a8" && line[2].captured === "q";
+    },
     verify(game, move) {
       return move.piece === "n" && game.isCheck() &&
         game.get("a8")?.type === "q" && game.isAttacked("a8", "w");
@@ -105,6 +110,7 @@ for (const puzzle of puzzles) {
   const elapsedMs = Math.round(performance.now() - started);
   const uci = result.bestMove;
   let move = null;
+  const line = [];
 
   if (uci) {
     move = game.move({
@@ -115,8 +121,23 @@ for (const puzzle of puzzles) {
   }
 
   const legal = Boolean(move);
+  if (move) line.push(move);
+  let continuationLegal = true;
+  for (const nextUci of puzzle.followUp || []) {
+    const nextMove = game.move({
+      from: nextUci.slice(0, 2),
+      to: nextUci.slice(2, 4),
+      promotion: nextUci[4] || "q"
+    });
+    if (!nextMove) {
+      continuationLegal = false;
+      break;
+    }
+    line.push(nextMove);
+  }
   const expectedMoveFound = !puzzle.expectedMove || uci === puzzle.expectedMove;
-  const passed = legal && expectedMoveFound && puzzle.verify(game, move);
+  const lineVerified = !puzzle.verifyLine || (continuationLegal && puzzle.verifyLine(line));
+  const passed = legal && expectedMoveFound && puzzle.verify(game, move) && lineVerified;
 
   rows.push({
     level: puzzle.level,
@@ -125,6 +146,8 @@ for (const puzzle of puzzles) {
     move: uci ?? "0000",
     legal,
     expectedMoveFound,
+    continuationLegal,
+    lineVerified,
     passed,
     depth: result.depth,
     scoreCp: Math.round(result.score),
