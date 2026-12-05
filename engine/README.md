@@ -36,7 +36,7 @@ npm run uci
 
 ## Tactical tests
 
-`npm test` also runs dedicated tactical tests covering mate in one, winning an undefended queen, promoting a passed pawn to a queen, and resolving check by capturing the checking rook. These are targeted correctness checks for specific positions, not a complete measure of tactical strength.
+`npm test` also runs dedicated tactical tests covering mate in one, winning an undefended queen, promoting a passed pawn to a queen, and resolving check by capturing the checking rook. These are targeted correctness checks for specific positions, not a complete measure of tactical strength.\n\n`npm run tactics-benchmark` runs a separate fixed puzzle benchmark grouped into Beginner, Intermediate, and Advanced levels. It checks legal moves and the expected tactical outcome for each position, then reports a pass count by level. Adjust the search with `--depth N` and `--time MS`. The current suite is deliberately small and repeatable; its score is not an Elo rating or a comprehensive puzzle rating.
 
 ## Version match
 
