@@ -1,0 +1,18 @@
+{
+  "drawfish": {
+    "name": "Drawfish",
+    "upstream": "https://github.com/nmrugg/Drawfish",
+    "license": "GPL-3.0",
+    "format": "single-threaded-stdin-uci-worker",
+    "factory": "createDrawfish",
+    "requiresSharedArrayBuffer": false
+  },
+  "patricia": {
+    "name": "Patricia 5.1",
+    "upstream": "https://github.com/Adam-Kulju/Patricia",
+    "license": "MIT",
+    "format": "emscripten-wasm-uci-worker",
+    "factory": "createPatricia",
+    "requiresSharedArrayBuffer": false
+  }
+}

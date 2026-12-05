@@ -1,0 +1,69 @@
+name: Private Vortex vs Stockfish Match
+
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: Number of games (even number recommended)
+        required: true
+        default: "30"
+        type: string
+      depth:
+        description: Search depth for both engines
+        required: true
+        default: "4"
+        type: string
+      skill:
+        description: Vortex Skill Level (0-20)
+        required: true
+        default: "20"
+        type: string
+      time_ms:
+        description: Vortex time limit per move in milliseconds
+        required: true
+        default: "1000"
+        type: string
+      max_plies:
+        description: Maximum plies per game
+        required: true
+        default: "160"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  private-match:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Stockfish
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y stockfish
+          command -v stockfish || test -x /usr/games/stockfish
+      - name: Install Vortex dependencies
+        run: npm install
+      - name: Run private match
+        env:
+          GAMES: ${{ inputs.games }}
+          DEPTH: ${{ inputs.depth }}
+          SKILL: ${{ inputs.skill }}
+          TIME_MS: ${{ inputs.time_ms }}
+          MAX_PLIES: ${{ inputs.max_plies }}
+        run: |
+          STOCKFISH_PATH="$(command -v stockfish || echo /usr/games/stockfish)"
+          npm run rating-match -- --opponent "$STOCKFISH_PATH" --games "$GAMES" --depth "$DEPTH" --skill "$SKILL" --time-ms "$TIME_MS" --max-plies "$MAX_PLIES" --output "$RUNNER_TEMP/vortex-stockfish-match.json"
+      - name: Store private match report
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-vortex-stockfish-match-${{ github.run_id }}
+          path: ${{ runner.temp }}/vortex-stockfish-match.json
+          if-no-files-found: error
+          retention-days: 7

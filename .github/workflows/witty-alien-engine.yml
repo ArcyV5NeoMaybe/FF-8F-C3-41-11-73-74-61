@@ -1,0 +1,35 @@
+name: Vortex Chess Engine CI
+
+on:
+  push:
+    branches:
+      - vortex-engine-r1
+    paths:
+      - "engine/**"
+      - ".github/workflows/witty-alien-engine.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "engine/**"
+  workflow_dispatch:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
+      - run: npm run benchmark -- --depth 3 --time 500
+      - run: npm run tactics-benchmark -- --depth 3 --time 1000
+      - run: npm run match -- --games 2 --depth 2 --time 50 --max-plies 40
+      - run: npm run rating-match -- --opponent node --opponent-args '["src/mock-uci-engine.js"]' --opponent-elo 2200 --games 2 --depth 1 --skill 0 --max-plies 40 --output "$RUNNER_TEMP/vortex-rating-match.json"
+      - run: node -e 'const fs=require("node:fs"); const r=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/vortex-rating-match.json", "utf8")); if (r.records.length !== 2) process.exit(1); console.log("Private output JSON validated");'
+      - run: npm run build

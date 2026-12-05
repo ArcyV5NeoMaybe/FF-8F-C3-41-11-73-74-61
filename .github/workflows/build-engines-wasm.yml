@@ -1,0 +1,158 @@
+name: Build chess engines (WASM)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-engines-wasm.yml"
+      - "scripts/patch-uci-for-worker.py"
+      - "scripts/patch-legacy-patricia.py"
+      - "scripts/emscripten-worker.js"
+      - "scripts/uci-smoke-test.js"
+      - "userscript/BEST-Cheat-for-Chess.com-9.3.11.user.js"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wasm-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout integration repository
+        uses: actions/checkout@v4
+
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.64
+          actions-cache-folder: emsdk-cache
+
+      - name: Fetch upstream engines
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/nmrugg/Drawfish.git upstream/Drawfish
+          git clone --depth 1 https://github.com/Adam-Kulju/Patricia.git upstream/Patricia
+
+      - name: Patch engines for single-threaded browser workers
+        run: python3 scripts/patch-uci-for-worker.py
+
+      - name: Build Drawfish WebAssembly module
+        shell: bash
+        run: |
+          mkdir -p dist
+          cd upstream/Drawfish/src
+          em++ benchmark.cpp bitbase.cpp bitboard.cpp endgame.cpp evaluate.cpp main.cpp material.cpp misc.cpp movegen.cpp movepick.cpp pawns.cpp position.cpp psqt.cpp search.cpp thread.cpp timeman.cpp tt.cpp uci.cpp ucioption.cpp syzygy/tbprobe.cpp \
+            -O3 -DNDEBUG -std=c++11 -DNO_PREFETCH  \
+            -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createDrawfish \
+            -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8388608 -sFORCE_FILESYSTEM=1 \
+            -sEXPORTED_RUNTIME_METHODS=callMain -sEXIT_RUNTIME=0 \
+            -o ../../../dist/drawfish.js
+          cp thread.cpp ../../../dist/drawfish-thread-patched.cpp
+
+      - name: Build Patricia WebAssembly module
+        shell: bash
+        run: |
+          cd upstream/Patricia/engine
+          em++ src/patricia.cpp src/fathom/src/tbprobe.c \
+            -O3 -DNDEBUG -std=c++20 -ffast-math  \
+            -I src -I src/fathom/src \
+            -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createPatricia \
+            -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8388608 \
+            -sEXPORTED_RUNTIME_METHODS=callMain -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0 \
+            --embed-file nets@/nets -o ../../../dist/patricia.js
+          cp src/uci.h ../../../dist/patricia-uci-patched.h
+          cp src/nnue.h ../../../dist/patricia-nnue-patched.h
+
+      - name: Build legacy Patricia versions
+        shell: bash
+        run: |
+          for version in 5 4 3.1; do
+            dir="upstream/Patricia-$version"
+            git clone --depth 1 --branch "$version" https://github.com/Adam-Kulju/Patricia.git "$dir"
+            python3 scripts/patch-legacy-patricia.py "$dir"
+            mkdir -p dist
+            cd "$dir/engine"
+            extra_sources=""
+            embed_args=()
+            if [ "$version" = "5" ]; then
+              extra_sources="src/fathom/src/tbprobe.c"
+              embed_args=(--embed-file nets@/nets)
+            elif [ "$version" = "4" ]; then
+              embed_args=(--embed-file src/firefly.nnue@/src/firefly.nnue)
+            else
+              embed_args=(--embed-file src/abby.nnue@/src/abby.nnue)
+            fi
+            em++ src/patricia.cpp $extra_sources -O3 -DNDEBUG -std=c++20 -ffast-math -I src -I src/fathom/src -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createPatricia -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8388608 -sEXPORTED_RUNTIME_METHODS=callMain -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0 "${embed_args[@]}" -o "../../../dist/patricia-$version.js"
+            cp src/uci.h "../../../dist/patricia-$version-uci-patched.h"
+            cp src/nnue.h "../../../dist/patricia-$version-nnue-patched.h"
+            cd ../../..
+          done
+
+      - name: Package UCI worker adapters and build metadata
+        shell: bash
+        run: |
+          for engine in drawfish patricia; do
+            factory="createDrawfish"
+            if [ "$engine" = "patricia" ]; then factory="createPatricia"; fi
+            sed -e "s/__WASM_BASE64__//" -e "s/__FACTORY_NAME__/$factory/" scripts/emscripten-worker.js > "dist/$engine-worker-template.js"
+          done
+          cat > dist/engines.json <<'JSON'
+          {
+            "drawfish": {
+              "name": "Drawfish",
+              "upstream": "https://github.com/nmrugg/Drawfish",
+              "license": "GPL-3.0",
+              "format": "single-threaded-stdin-uci-worker",
+              "factory": "createDrawfish",
+              "requiresSharedArrayBuffer": false
+            },
+            "patricia": {
+              "name": "Patricia 5.1",
+              "upstream": "https://github.com/Adam-Kulju/Patricia",
+              "license": "MIT",
+              "format": "emscripten-wasm-uci-worker",
+              "factory": "createPatricia",
+              "requiresSharedArrayBuffer": false
+            }
+          }
+          JSON
+
+      - name: Validate userscript syntax
+        run: node --check userscript/BEST-Cheat-for-Chess.com-9.3.11.user.js
+
+      - name: Smoke-test all UCI engines
+        shell: bash
+        run: |
+          node scripts/uci-smoke-test.js drawfish
+          node scripts/uci-smoke-test.js patricia
+          node scripts/uci-smoke-test.js patricia-5
+          node scripts/uci-smoke-test.js patricia-4
+          node scripts/uci-smoke-test.js patricia-3.1
+
+      - name: Publish browser-loadable WASM files to the branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish Drawfish and Patricia WASM builds"
+          fi
+          git fetch origin "${GITHUB_REF_NAME}"
+          git rebase "origin/${GITHUB_REF_NAME}"
+          if [ "$(git rev-list --count "origin/${GITHUB_REF_NAME}..HEAD")" -gt 0 ]; then
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "Generated engine builds are already up to date."
+          fi
+
+      - name: Upload WebAssembly artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: chess-engines-wasm
+          path: dist/
+          if-no-files-found: error

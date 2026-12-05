@@ -1,0 +1,21 @@
+{
+  "name": "vortex-chess-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "build": "esbuild src/uci-worker.js --bundle --format=esm --platform=browser --outfile=dist/vortex-chess-engine.worker.js",
+    "uci": "node src/uci.js",
+    "benchmark": "node src/benchmark.js",
+    "match": "node src/match.js",
+    "tactics-benchmark": "node src/tactics-benchmark.js",
+    "rating-match": "node src/rating-match.js"
+  },
+  "dependencies": {
+    "chess.js": "1.4.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  }
+}
