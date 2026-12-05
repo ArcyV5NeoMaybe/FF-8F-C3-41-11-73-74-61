@@ -27,7 +27,6 @@ for (let gameNumber = 0; gameNumber < gamesToPlay; gameNumber++) {
   const currentColor = gameNumber % 2 === 0 ? "w" : "b";
   let plies = 0;
   let termination = "move-limit";
-  let adjudication = null;
 
   while (!game.isGameOver() && plies < maxPlies) {
     const side = game.turn();
@@ -52,14 +51,8 @@ for (let gameNumber = 0; gameNumber < gamesToPlay; gameNumber++) {
     : game.isDraw() ? "1/2-1/2" : null;
 
   if (!resultText) {
-    const scoreForWhite = game.turn() === "w"
-      ? searchCurrent(game.fen(), { depth: Math.min(depth, 4), timeMs }).score
-      : -searchCurrent(game.fen(), { depth: Math.min(depth, 4), timeMs }).score;
-    adjudication = scoreForWhite > 150 ? "Current" : scoreForWhite < -150 ? "Baseline" : "Draw";
-    resultText = adjudication === "Current" ? (currentColor === "w" ? "1-0" : "0-1")
-      : adjudication === "Baseline" ? (currentColor === "w" ? "0-1" : "1-0")
-      : "1/2-1/2";
-    termination = "move-limit-adjudication";
+    resultText = "1/2-1/2";
+    termination = "move-limit-unfinished";
   }
 
   const winner = resultText === "1-0" ? (currentColor === "w" ? "Current" : "Baseline")
@@ -73,7 +66,6 @@ for (let gameNumber = 0; gameNumber < gamesToPlay; gameNumber++) {
     winner,
     plies,
     termination,
-    adjudication,
     pgn: game.pgn()
   });
 }
