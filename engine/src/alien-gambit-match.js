@@ -165,7 +165,7 @@ try {
       }
 
       const outcome = resultFor(game, vortexColor);
-      totals[outcome]++;
+      totals[outcome === "loss" ? "losses" : outcome]++;
       const playedSacrifice = firstVortexMove === "g5f7";
       if (scenario.expectsSacrifice) {
         sacrificeAttempts++;
