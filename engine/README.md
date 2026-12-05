@@ -26,12 +26,17 @@ npm install
 npm test
 npm run build
 npm run benchmark -- --depth 4 --time 1500
+npm run match -- --games 4 --depth 3 --time 150 --max-plies 80
 npm run uci
 ```
 
 ## Development benchmark
 
 `npm run benchmark` runs a fixed set of starting, middlegame, endgame, and mate-in-one positions. It reports the selected move, legality, completed depth, score, node count, elapsed time, and nodes per second. Use `--depth N` and `--time MS` to adjust the requested search depth and per-position time budget. The mate-in-one case is checked as a basic tactical sanity test. Results are intended for comparing Vortex builds on the same machine; they are not an Elo rating or a strength claim.
+
+## Version match
+
+`npm run match` plays the current search against a frozen Vortex 1.0 baseline snapshot from commit `44d9c0e`. Both sides use the same depth and per-move time budget, and colors alternate. The runner records results, termination reasons, ply counts, and PGNs. Games that reach the move cap without a natural result are recorded as unfinished draws, not adjudicated by either engine. This is a small regression sample, not an Elo rating; use more games and varied openings before drawing strength conclusions.
 
 ## UCI example
 
