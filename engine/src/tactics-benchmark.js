@@ -122,6 +122,7 @@ for (const puzzle of puzzles) {
 
   const legal = Boolean(move);
   if (move) line.push(move);
+  const tacticalVerified = legal && puzzle.verify(game, move);
   let continuationLegal = true;
   for (const nextUci of puzzle.followUp || []) {
     const nextMove = game.move({
@@ -137,7 +138,7 @@ for (const puzzle of puzzles) {
   }
   const expectedMoveFound = !puzzle.expectedMove || uci === puzzle.expectedMove;
   const lineVerified = !puzzle.verifyLine || (continuationLegal && puzzle.verifyLine(line));
-  const passed = legal && expectedMoveFound && puzzle.verify(game, move) && lineVerified;
+  const passed = legal && expectedMoveFound && tacticalVerified && lineVerified;
 
   rows.push({
     level: puzzle.level,
@@ -146,6 +147,7 @@ for (const puzzle of puzzles) {
     move: uci ?? "0000",
     legal,
     expectedMoveFound,
+    tacticalVerified,
     continuationLegal,
     lineVerified,
     passed,
