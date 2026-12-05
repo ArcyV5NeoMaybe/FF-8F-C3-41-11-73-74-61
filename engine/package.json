@@ -10,7 +10,8 @@
     "benchmark": "node src/benchmark.js",
     "match": "node src/match.js",
     "tactics-benchmark": "node src/tactics-benchmark.js",
-    "rating-match": "node src/rating-match.js"
+    "rating-match": "node src/rating-match.js",
+    "alien-gambit-test": "node src/alien-gambit-match.js"
   },
   "dependencies": {
     "chess.js": "1.4.0"

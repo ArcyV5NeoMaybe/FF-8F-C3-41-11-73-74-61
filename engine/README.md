@@ -39,7 +39,7 @@ To set the level through UCI, send `setoption name Skill Level value 10`. You ca
 - The ONNX policy is experimental and disabled by default until its input/output names, tensor layout, and move-index mapping are verified against the model itself.
 - When explicitly enabled, the policy only reorders legal root moves; the search/evaluation still decides the final move.
 - The engine's own legal-move search works without downloading the policy or contacting a model host.
-- Alien Gambit opening-book logic has not been implemented yet.
+- A dedicated Alien Gambit diagnostic now tests the critical sacrifice position and several Black deviations. This is a test harness, not yet an automatic opening book or a guarantee that Vortex will choose the sacrifice.
 - This is an early prototype, not Stockfish-strength, and no Elo is claimed. The Vortex 1.0 version line remains active while correctness, search strength, evaluation, and test coverage are improved; internal maintenance commits do not imply a 2.0 release.
 
 ## Run locally
@@ -50,8 +50,26 @@ npm test
 npm run build
 npm run benchmark -- --depth 4 --time 1500
 npm run match -- --games 4 --depth 3 --time 150 --max-plies 80
+npm run alien-gambit-test -- --depth 6 --skill 20 --time-ms 1000 --opponent-time-ms 1000 --output alien-gambit-report.json
 npm run uci
 ```
+
+## Alien Gambit diagnostic
+
+`npm run alien-gambit-test` prepares six legal Caro-Kann positions and lets Vortex play White against Stockfish:
+
+1. The main Alien Gambit position after `1.e4 c6 2.d4 d5 3.Nd2 dxe4 4.Nxe4 Nf6 5.Ng5 h6`.
+2. The same critical position reached through `3.Nc3`.
+3. Black declines the immediate sacrifice with `5...c5`.
+4. Black develops with `5...Bf5`.
+5. Black avoids `...h6` with `5...Nd7`.
+6. Black challenges the center with `5...e6`.
+
+The test records Vortex's first move, whether it chooses `Nxf7` in the two accepted Alien Gambit positions, the final result, termination reason, and PGN. The prepared moves are intentionally supplied to isolate the critical decision and test responses to deviations; this does **not** yet prove Vortex can independently select the Caro-Kann and reach the gambit from the initial position.
+
+Vortex and Stockfish receive matching per-move time budgets. Stockfish's UCI identity, skill setting, thread count, and hash size are recorded. Games that hit the move limit are marked **unfinished**, not silently counted as draws. The diagnostic is useful for checking opening behavior and adaptation, but it is not an Elo test and cannot establish a FIDE title level.
+
+The private GitHub Actions workflow is named **Private Vortex Alien Gambit Test**. It stores the PGN/report artifact for 7 days in this private repository.
 
 ## Development benchmark
 
@@ -59,7 +77,9 @@ npm run uci
 
 ## Tactical tests
 
-`npm test` also runs dedicated tactical tests covering mate in one, winning an undefended queen, promoting a passed pawn to a queen, and resolving check by capturing the checking rook. These are targeted correctness checks for specific positions, not a complete measure of tactical strength.\n\n`npm run tactics-benchmark` runs a fixed eight-position puzzle benchmark grouped into Beginner, Intermediate, and Advanced levels. Its motifs include checkmate, hanging pieces, knight forks, pins, skewers, discovered attacks, promotion, and defensive check responses. The knight-fork puzzle also verifies a continuation: after the check forces a king move, the engine must be able to take the attacked queen. It checks move legality and the tactical conditions, then reports a pass count by level. Adjust the search with `--depth N` and `--time MS`. This is a small repeatable development suite, not an Elo rating or a comprehensive puzzle rating.
+`npm test` also runs dedicated tactical tests covering mate in one, winning an undefended queen, promoting a passed pawn to a queen, and resolving check by capturing the checking rook. These are targeted correctness checks for specific positions, not a complete measure of tactical strength.
+
+`npm run tactics-benchmark` runs a fixed eight-position puzzle benchmark grouped into Beginner, Intermediate, and Advanced levels. Its motifs include checkmate, hanging pieces, knight forks, pins, skewers, discovered attacks, promotion, and defensive check responses. The knight-fork puzzle also verifies a continuation: after the check forces a king move, the engine must be able to take the attacked queen. It checks move legality and the tactical conditions, then reports a pass count by level. Adjust the search with `--depth N` and `--time MS`. This is a small repeatable development suite, not an Elo rating or a comprehensive puzzle rating.
 
 ## Rated-opponent Rating Match
 
