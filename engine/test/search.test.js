@@ -20,3 +20,18 @@ test("engine detects a checkmate position with no legal move", () => {
   const result = searchPosition(game.fen(), { depth: 2, timeMs: 500 });
   assert.equal(result.bestMove, null);
 });
+
+
+test("search does not alter the supplied position", () => {
+  const game = new Chess();
+  const before = game.fen();
+  searchPosition(before, { depth: 3, timeMs: 1000 });
+  assert.equal(game.fen(), before);
+});
+
+test("engine recognizes stalemate as a draw", () => {
+  const game = new Chess("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1");
+  const result = searchPosition(game.fen(), { depth: 2, timeMs: 500 });
+  assert.equal(result.bestMove, null);
+  assert.equal(result.score, 0);
+});
