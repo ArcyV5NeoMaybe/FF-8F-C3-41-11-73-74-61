@@ -1,3 +1,4 @@
+import { getAlienGambitBookMove } from "./opening-book.js";
 import { Chess } from "chess.js";
 
 const VALUE = { p: 100, n: 320, b: 335, r: 500, q: 900, k: 0 };
@@ -228,6 +229,10 @@ export function searchPosition(fen, options = {}) {
   const context = { killers: [], history: new Map() };
   const policyScores = options.policyScores instanceof Map ? options.policyScores : null;
   const legal = game.moves({ verbose: true });
+  if (options.useOpeningBook !== false) {
+    const bookMove = getAlienGambitBookMove(fen, legal.map(moveKey));
+    if (bookMove) return { bestMove: bookMove, score: evaluate(game), depth: 0, nodes: 0, openingBook: "alien-gambit" };
+  }
   if (!legal.length) {
     return { bestMove: null, score: game.isCheckmate() ? -MATE : 0, depth: 0, nodes: 0 };
   }
