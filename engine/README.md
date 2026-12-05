@@ -9,6 +9,25 @@ Vortex Chess Engine (VCE) is an independent chess-engine project. It combines a 
 - Playing concept: develop Alien Gambit-oriented opening choices while adapting when an opponent does not follow the expected line.
 - Witty Alien R1 is the name of the existing policy model, not the engine itself.
 
+## Skill Level (0–20)
+
+The UCI adapters expose a configurable `Skill Level` option from 0 to 20 (default: 20). Lower levels reduce the maximum search depth for the selected position; level 0 searches at depth 1, while level 20 uses the full requested Depth. This is a simple strength-control mechanism, not Stockfish's calibrated playing-strength model.
+
+With the default `Depth=6`, the mapping is:
+
+| Skill Level | Effective search depth |
+|---:|---:|
+| 0–1 | 1 |
+| 2–5 | 2 |
+| 6–9 | 3 |
+| 10–13 | 4 |
+| 14–17 | 5 |
+| 18–20 | 6 |
+
+**Elo rating:** Vortex has not yet been measured in a controlled match against rated reference engines or players. Therefore no honest Elo number can currently be assigned to any Skill Level, including 0 or 20. The levels above describe search settings only, not estimated ratings. Elo estimates can be added after a repeatable rating match test with enough games, balanced colors, and known-rated opponents.
+
+To set the level through UCI, send `setoption name Skill Level value 10`. You can also adjust the requested maximum depth with `setoption name Depth value 6`.
+
 ## Current scope
 
 - UCI command support: `uci`, `isready`, `ucinewgame`, `position`, `go depth N`, `setoption`, and `quit`.
@@ -36,7 +55,7 @@ npm run uci
 
 ## Tactical tests
 
-`npm test` also runs dedicated tactical tests covering mate in one, winning an undefended queen, promoting a passed pawn to a queen, and resolving check by capturing the checking rook. These are targeted correctness checks for specific positions, not a complete measure of tactical strength.\n\n`npm run tactics-benchmark` runs a fixed eight-position puzzle benchmark grouped into Beginner, Intermediate, and Advanced levels. Its motifs include checkmate, hanging pieces, knight forks, pins, skewers, discovered attacks, promotion, and defensive check responses. It checks move legality and each position's tactical condition, then reports a pass count by level. Adjust the search with `--depth N` and `--time MS`. This is a small repeatable development suite, not an Elo rating or a comprehensive puzzle rating.
+`npm test` also runs dedicated tactical tests covering mate in one, winning an undefended queen, promoting a passed pawn to a queen, and resolving check by capturing the checking rook. These are targeted correctness checks for specific positions, not a complete measure of tactical strength.\n\n`npm run tactics-benchmark` runs a fixed eight-position puzzle benchmark grouped into Beginner, Intermediate, and Advanced levels. Its motifs include checkmate, hanging pieces, knight forks, pins, skewers, discovered attacks, promotion, and defensive check responses. The knight-fork puzzle also verifies a continuation: after the check forces a king move, the engine must be able to take the attacked queen. It checks move legality and the tactical conditions, then reports a pass count by level. Adjust the search with `--depth N` and `--time MS`. This is a small repeatable development suite, not an Elo rating or a comprehensive puzzle rating.
 
 ## Version match
 
