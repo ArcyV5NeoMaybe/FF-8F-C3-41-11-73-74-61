@@ -78,11 +78,16 @@ if (!command) {
   console.error('Usage: npm run rating-match -- --opponent "stockfish" --opponent-elo 2200 --games 30 --depth 4 --skill 20');
   process.exit(2);
 }
-const opponentElo = numberArg("--opponent-elo", 2200, 100, 4000);
+const opponentEloArg = arg("--opponent-elo", "");
+const opponentElo = opponentEloArg === "" ? null : Number(opponentEloArg);
+if (opponentElo !== null && (!Number.isFinite(opponentElo) || opponentElo < 100 || opponentElo > 4000)) {
+  throw new Error("--opponent-elo must be between 100 and 4000 when supplied");
+}
 const gamesToPlay = numberArg("--games", 30, 2, 200);
 const depth = numberArg("--depth", 4, 1, 12);
 const skillLevel = numberArg("--skill", 20, 0, 20);
 const maxPlies = numberArg("--max-plies", 160, 20, 300);
+const timeMs = numberArg("--time-ms", 1000, 50, 10000);
 const minRatedGames = numberArg("--min-rated-games", 30, 2, 200);
 const outputPath = arg("--output", "");
 let opponentArgs = [];
@@ -118,7 +123,7 @@ try {
     while (!game.isGameOver() && plies < maxPlies) {
       const isVortex = game.turn() === vortexColor;
       const uci = isVortex
-        ? searchPosition(game.fen(), { depth, skillLevel, timeMs: 4000 }).bestMove
+        ? searchPosition(game.fen(), { depth, skillLevel, timeMs }).bestMove
         : await opponent.bestMove(game.fen(), depth);
       if (!uci) {
         termination = game.isCheckmate() ? "checkmate" : "no-legal-move";
@@ -150,15 +155,15 @@ try {
   opponent.close();
 }
 
-const performance = performanceRating(opponentElo, totals.score, gamesToPlay);
+const performance = opponentElo === null ? null : performanceRating(opponentElo, totals.score, gamesToPlay);
 const report = {
   opponent: { command, args: opponentArgs, declaredRating: opponentElo, ratingType: "user-supplied reference rating" },
-  vortex: { skillLevel, depth, timeMsPerMove: 4000 },
+  vortex: { skillLevel, depth, timeMsPerMove: timeMs },
   games: gamesToPlay,
   results: totals,
   scorePercentage: Number((totals.score / gamesToPlay * 100).toFixed(2)),
   provisionalPerformanceRating: performance,
-  ratingStatus: gamesToPlay >= minRatedGames ? "provisional; not an official FIDE rating" : `insufficient sample; run at least ${minRatedGames} games`,
+  ratingStatus: opponentElo === null ? "not calculated; no opponent reference rating supplied" : gamesToPlay >= minRatedGames ? "provisional; not an official FIDE rating" : `insufficient sample; run at least ${minRatedGames} games`,
   records
 };
 const reportJson = JSON.stringify(report, null, 2);
@@ -167,7 +172,8 @@ if (outputPath) {
   console.log(`Private match results saved to ${outputPath}`);
   console.log(`Vortex: ${totals.wins} wins, ${totals.draws} draws, ${totals.losses} losses`);
   console.log(`Score: ${(totals.score / gamesToPlay * 100).toFixed(2)}%`);
-  console.log(`Provisional performance estimate: ${performance}`);
+  if (performance === null) console.log("Performance rating not calculated: no opponent reference rating supplied.");
+  else console.log(`Provisional performance estimate: ${performance}`);
 } else {
   console.log(reportJson);
 }
