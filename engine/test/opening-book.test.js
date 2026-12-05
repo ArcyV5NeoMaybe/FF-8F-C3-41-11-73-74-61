@@ -14,6 +14,7 @@ test("Vortex selects Nxf7 in the exact accepted Alien Gambit position", () => {
   const result = searchPosition(game.fen(), { depth: 6, skillLevel: 20, timeMs: 1000 });
   assert.equal(result.bestMove, "g5f7");
   assert.equal(result.openingBook, "alien-gambit");
+  assert.match(game.fen(), /\/3P4\//);
   assert.ok(game.moves({ verbose: true }).some(move => move.from + move.to === result.bestMove));
 });
 
