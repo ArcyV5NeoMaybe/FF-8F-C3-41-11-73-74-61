@@ -36,7 +36,7 @@ npm run uci
 
 ## Version match
 
-`npm run match` plays the current search against a frozen Vortex 1.0 baseline snapshot from commit `44d9c0e`. Both sides use the same depth and per-move time budget, and colors alternate. The runner records results, termination reasons, ply counts, and PGNs. Games that reach the move cap without a natural result are recorded as unfinished draws, not adjudicated by either engine. This is a small regression sample, not an Elo rating; use more games and varied openings before drawing strength conclusions.
+`npm run match` plays the current search against a frozen Vortex 1.0 baseline snapshot from commit `44d9c0e`. Both sides use the same depth and per-move time budget. The suite covers the starting position, Italian Game, Sicilian Defense, French Defense, Queen's Gambit Declined, English Opening, King's Indian Defense, and Ruy Lopez. Each opening is played twice with colors reversed. The runner records per-opening results, termination reasons, ply counts, opening FENs, and PGNs. Games that reach the move cap without a natural result are recorded as unfinished draws. This is a development regression sample, not an Elo rating or a reliable strength estimate.
 
 ## UCI example
 
