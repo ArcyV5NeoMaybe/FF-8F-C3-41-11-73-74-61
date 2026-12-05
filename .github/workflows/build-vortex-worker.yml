@@ -7,6 +7,7 @@ on:
     paths:
       - 'engine/src/**'
       - 'engine/package.json'
+      - 'userscript/BEST-Cheat-for-Chess.com-9.3.11.user.js'
       - '.github/workflows/build-vortex-worker.yml'
   workflow_dispatch:
 
@@ -26,11 +27,17 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Run engine tests
+        run: npm test
       - name: Build browser worker
         run: npm run build
+      - name: Check generated worker and userscript syntax
+        run: |
+          node --check dist/vortex-chess-engine.worker.js
+          node --check ../userscript/BEST-Cheat-for-Chess.com-9.3.11.user.js
       - name: Commit bundled worker for userscript packaging
         run: |
-          mkdir -p userscript/engines
+          mkdir -p ../userscript/engines
           cp dist/vortex-chess-engine.worker.js ../userscript/engines/vortex-worker.bundle.js
           cd ..
           git config user.name "github-actions[bot]"
