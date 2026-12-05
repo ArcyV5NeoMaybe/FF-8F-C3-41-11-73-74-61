@@ -9,8 +9,8 @@ const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity 
 for await (const line of rl) {
   const p = line.trim().split(/\s+/);
   if (p[0] === "uci") {
-    console.log("id name Witty Alien Engine R1");
-    console.log("id author ArcyV5NeoMaybe");
+    console.log("id name Vortex Chess Engine 1.0");
+    console.log("id author Vortex Engine Project");
     console.log("option name Depth type spin default 6 min 1 max 12");
     console.log("uciok");
   } else if (p[0] === "isready") console.log("readyok");
