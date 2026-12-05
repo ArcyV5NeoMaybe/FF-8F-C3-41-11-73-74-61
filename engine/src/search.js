@@ -113,6 +113,19 @@ function rememberQuiet(move, ply, depth, context) {
   context.history.set(uci, Math.min(100000, (context.history.get(uci) ?? 0) + depth * depth));
 }
 
+function orderQuiescenceMoves(moves) {
+  return moves.sort((a, b) => {
+    const score = move => {
+      let value = 0;
+      if (move.captured) value += 100000 + VALUE[move.captured] * 10 - VALUE[move.piece];
+      if (move.promotion) value += 90000 + VALUE[move.promotion];
+      if (move.san?.includes("#")) value += 1e8;
+      return value;
+    };
+    return score(b) - score(a);
+  });
+}
+
 function quiescence(game, alpha, beta, ply, deadline, nodes) {
   if (Date.now() >= deadline) throw new Error("SEARCH_TIMEOUT");
   nodes.count++;
@@ -126,7 +139,7 @@ function quiescence(game, alpha, beta, ply, deadline, nodes) {
   if (!inCheck && stand > alpha) alpha = stand;
 
   const moves = game.moves({ verbose: true }).filter(m => inCheck || m.captured || m.promotion);
-  for (const move of orderMoves(moves, null, ply, { killers: [], history: new Map() }, null)) {
+  for (const move of orderQuiescenceMoves(moves)) {
     game.move(move);
     let score;
     try {
