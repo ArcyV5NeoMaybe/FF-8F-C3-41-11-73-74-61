@@ -16,7 +16,7 @@ async function initPolicy() {
     policyStatus = "ready";
   } catch (error) {
     policyStatus = "failed";
-    postMessage(`info string Witty Alien policy unavailable: ${error.message}`);
+    postMessage(`info string Vortex: Witty Alien R1 policy unavailable: ${error.message}`);
   }
 }
 
@@ -25,8 +25,8 @@ function send(line) { postMessage(line); }
 async function handle(command) {
   const parts = command.trim().split(/\s+/);
   if (parts[0] === "uci") {
-    send("id name Witty Alien Engine R1");
-    send("id author ArcyV5NeoMaybe");
+    send("id name Vortex Chess Engine 1.0");
+    send("id author Vortex Engine Project");
     send("option name UsePolicy type check default true");
     send("option name Depth type spin default 6 min 1 max 12");
     send("uciok");
