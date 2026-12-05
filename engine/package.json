@@ -1,0 +1,17 @@
+{
+  "name": "witty-alien-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "build": "esbuild src/uci-worker.js --bundle --format=esm --platform=browser --outfile=dist/witty-alien-engine.worker.js",
+    "uci": "node src/uci.js"
+  },
+  "dependencies": {
+    "chess.js": "1.4.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  }
+}
