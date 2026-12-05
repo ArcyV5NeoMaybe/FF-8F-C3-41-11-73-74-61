@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test",
     "build": "esbuild src/uci-worker.js --bundle --format=esm --platform=browser --outfile=dist/vortex-chess-engine.worker.js",
-    "uci": "node src/uci.js"
+    "uci": "node src/uci.js",
+    "benchmark": "node src/benchmark.js"
   },
   "dependencies": {
     "chess.js": "1.4.0"
