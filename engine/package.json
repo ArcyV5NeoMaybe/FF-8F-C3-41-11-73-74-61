@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "build": "esbuild src/uci-worker.js --bundle --format=esm --platform=browser --outfile=dist/vortex-chess-engine.worker.js",
+    "build": "mkdir -p dist && esbuild src/uci-worker.js --bundle --format=iife --platform=browser --outfile=dist/vortex-chess-engine.worker.js",
     "uci": "node src/uci.js",
     "benchmark": "node src/benchmark.js",
     "match": "node src/match.js",
