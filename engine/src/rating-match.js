@@ -163,7 +163,7 @@ const report = {
 };
 const reportJson = JSON.stringify(report, null, 2);
 if (outputPath) {
-  await writeFile(outputPath, reportJson + "\\n", "utf8");
+  await writeFile(outputPath, reportJson + "\n", "utf8");
   console.log(`Private match results saved to ${outputPath}`);
   console.log(`Vortex: ${totals.wins} wins, ${totals.draws} draws, ${totals.losses} losses`);
   console.log(`Score: ${(totals.score / gamesToPlay * 100).toFixed(2)}%`);
