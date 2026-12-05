@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'engine/src/**'
+      - 'engine/test/**'
       - 'engine/package.json'
       - 'userscript/BEST-Cheat-for-Chess.com-9.3.11.user.js'
       - '.github/workflows/build-vortex-worker.yml'
