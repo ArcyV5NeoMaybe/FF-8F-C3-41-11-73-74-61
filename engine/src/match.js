@@ -46,10 +46,10 @@ const byOpening = Object.fromEntries(OPENINGS.map(opening => [
 const records = [];
 
 for (let gameNumber = 0; gameNumber < gamesToPlay; gameNumber++) {
-  const opening = OPENINGS[gameNumber % OPENINGS.length];
+  const opening = OPENINGS[Math.floor(gameNumber / 2) % OPENINGS.length];
   const openingFen = openingPosition(opening);
   const game = new Chess(openingFen);
-  const currentColor = Math.floor(gameNumber / OPENINGS.length) % 2 === 0 ? "w" : "b";
+  const currentColor = gameNumber % 2 === 0 ? "w" : "b";
   let plies = 0;
   let termination = "move-limit";
 
