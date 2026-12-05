@@ -7,6 +7,9 @@ on:
     paths:
       - '.github/workflows/private-alien-gambit-test.yml'
       - 'engine/src/alien-gambit-match.js'
+      - 'engine/src/search.js'
+      - 'engine/src/opening-book.js'
+      - 'engine/test/opening-book.test.js'
       - 'engine/package.json'
   workflow_dispatch:
     inputs:
