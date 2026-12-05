@@ -13,10 +13,11 @@ Vortex Chess Engine (VCE) is an independent chess-engine project. It combines a 
 
 - UCI command support: `uci`, `isready`, `ucinewgame`, `position`, `go depth N`, `setoption`, and `quit`.
 - Search is capped at depth 12 and uses a 4-second search budget in the included adapters.
-- The ONNX policy is optional. If it cannot load, the engine continues using its own search and evaluation.
-- The policy currently ranks root legal moves; the search/evaluation decides the final move.
+- The ONNX policy is experimental and disabled by default until its input/output names, tensor layout, and move-index mapping are verified against the model itself.
+- When explicitly enabled, the policy only reorders legal root moves; the search/evaluation still decides the final move.
+- The engine's own legal-move search works without downloading the policy or contacting a model host.
 - Alien Gambit opening-book logic has not been implemented yet.
-- This is an early prototype, not Stockfish-strength, and no Elo is claimed.
+- This is an early prototype, not Stockfish-strength, and no Elo is claimed. The Vortex 1.0 version line remains active while correctness, search strength, evaluation, and test coverage are improved; internal maintenance commits do not imply a 2.0 release.
 
 ## Run locally
 
