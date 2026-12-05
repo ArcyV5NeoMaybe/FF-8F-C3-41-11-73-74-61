@@ -1,4 +1,4 @@
-name: Witty Alien Engine CI
+name: Vortex Chess Engine CI
 
 on:
   push:
