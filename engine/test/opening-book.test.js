@@ -17,6 +17,13 @@ test("Vortex selects Nxf7 in the exact accepted Alien Gambit position", () => {
   assert.ok(game.moves({ verbose: true }).some(move => move.from + move.to === result.bestMove));
 });
 
+test("Vortex selects Nxf7 after either accepted move order", () => {
+  const game = positionAfter(["e4", "c6", "d4", "d5", "Nc3", "dxe4", "Nxe4", "Nf6", "Ng5", "h6"]);
+  const result = searchPosition(game.fen(), { depth: 6, skillLevel: 20, timeMs: 1000 });
+  assert.equal(result.bestMove, "g5f7");
+  assert.equal(result.openingBook, "alien-gambit");
+});
+
 test("Vortex does not force Nxf7 when Black declines the gambit", () => {
   const game = positionAfter(["e4", "c6", "d4", "d5", "Nd2", "dxe4", "Nxe4", "Nf6", "Ng5", "c5"]);
   const result = searchPosition(game.fen(), { depth: 2, timeMs: 500 });
