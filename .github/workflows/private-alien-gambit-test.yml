@@ -60,11 +60,11 @@ jobs:
         run: npm install
       - name: Run Alien Gambit diagnostic
         env:
-          GAMES_PER_SCENARIO: ${{ inputs.games_per_scenario }}
-          DEPTH: ${{ inputs.depth }}
-          SKILL: ${{ inputs.skill }}
-          TIME_MS: ${{ inputs.time_ms }}
-          OPPONENT_TIME_MS: ${{ inputs.opponent_time_ms }}
+          GAMES_PER_SCENARIO: ${{ inputs.games_per_scenario || '1' }}
+          DEPTH: ${{ inputs.depth || '6' }}
+          SKILL: ${{ inputs.skill || '20' }}
+          TIME_MS: ${{ inputs.time_ms || '1000' }}
+          OPPONENT_TIME_MS: ${{ inputs.opponent_time_ms || '1000' }}
         run: |
           STOCKFISH_PATH="$(command -v stockfish || echo /usr/games/stockfish)"
           npm run alien-gambit-test -- --opponent "$STOCKFISH_PATH" --games-per-scenario "$GAMES_PER_SCENARIO" --depth "$DEPTH" --skill "$SKILL" --time-ms "$TIME_MS" --opponent-time-ms "$OPPONENT_TIME_MS" --output "$RUNNER_TEMP/vortex-alien-gambit-report.json" > "$RUNNER_TEMP/alien-gambit-summary.json"
