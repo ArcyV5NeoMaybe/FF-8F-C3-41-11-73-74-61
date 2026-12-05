@@ -9,7 +9,8 @@
     "uci": "node src/uci.js",
     "benchmark": "node src/benchmark.js",
     "match": "node src/match.js",
-    "tactics-benchmark": "node src/tactics-benchmark.js"
+    "tactics-benchmark": "node src/tactics-benchmark.js",
+    "rating-match": "node src/rating-match.js"
   },
   "dependencies": {
     "chess.js": "1.4.0"
