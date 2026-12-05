@@ -12,7 +12,7 @@ Vortex Chess Engine (VCE) is an independent chess-engine project. It combines a 
 ## Current scope
 
 - UCI command support: `uci`, `isready`, `ucinewgame`, `position`, `go depth N`, `setoption`, and `quit`.
-- Search is capped at depth 12 and uses a 4-second search budget in the included adapters.
+- Search core supports up to depth 16; the included UCI adapters currently expose depth 1–12 and use a 4-second search budget.
 - The ONNX policy is experimental and disabled by default until its input/output names, tensor layout, and move-index mapping are verified against the model itself.
 - When explicitly enabled, the policy only reorders legal root moves; the search/evaluation still decides the final move.
 - The engine's own legal-move search works without downloading the policy or contacting a model host.
@@ -25,8 +25,13 @@ Vortex Chess Engine (VCE) is an independent chess-engine project. It combines a 
 npm install
 npm test
 npm run build
+npm run benchmark -- --depth 4 --time 1500
 npm run uci
 ```
+
+## Development benchmark
+
+`npm run benchmark` runs a fixed set of starting, middlegame, endgame, and mate-in-one positions. It reports the selected move, legality, completed depth, score, node count, elapsed time, and nodes per second. Use `--depth N` and `--time MS` to adjust the requested search depth and per-position time budget. The mate-in-one case is checked as a basic tactical sanity test. Results are intended for comparing Vortex builds on the same machine; they are not an Elo rating or a strength claim.
 
 ## UCI example
 
