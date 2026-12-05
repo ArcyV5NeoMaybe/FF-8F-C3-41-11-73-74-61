@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Chess } from "chess.js";
-import { searchPosition } from "../src/search.js";
+import { searchPosition, effectiveDepthForSkill } from "../src/search.js";
 
 function playResult(game, result) {
   assert.ok(result.bestMove, "engine should return a move");
@@ -73,4 +73,14 @@ test("search restores the position when its time budget expires", () => {
     const game = new Chess(fen);
     playResult(game, result);
   }
+});
+
+test("skill level scales requested search depth from 0 to 20", () => {
+  assert.equal(effectiveDepthForSkill(6, 0), 1);
+  assert.equal(effectiveDepthForSkill(6, 20), 6);
+  assert.equal(effectiveDepthForSkill(6, 10), 4);
+  assert.equal(effectiveDepthForSkill(12, 0), 1);
+  assert.equal(effectiveDepthForSkill(12, 20), 12);
+  assert.equal(effectiveDepthForSkill(6, 99), 6);
+  assert.equal(effectiveDepthForSkill(6, -5), 1);
 });
