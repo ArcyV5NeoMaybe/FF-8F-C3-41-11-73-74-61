@@ -34,6 +34,10 @@ npm run uci
 
 `npm run benchmark` runs a fixed set of starting, middlegame, endgame, and mate-in-one positions. It reports the selected move, legality, completed depth, score, node count, elapsed time, and nodes per second. Use `--depth N` and `--time MS` to adjust the requested search depth and per-position time budget. The mate-in-one case is checked as a basic tactical sanity test. Results are intended for comparing Vortex builds on the same machine; they are not an Elo rating or a strength claim.
 
+## Tactical tests
+
+`npm test` also runs dedicated tactical tests covering mate in one, winning an undefended queen, promoting a passed pawn to a queen, and resolving check by capturing the checking rook. These are targeted correctness checks for specific positions, not a complete measure of tactical strength.
+
 ## Version match
 
 `npm run match` plays the current search against a frozen Vortex 1.0 baseline snapshot from commit `44d9c0e`. Both sides use the same depth and per-move time budget. The suite covers the starting position, Italian Game, Sicilian Defense, French Defense, Queen's Gambit Declined, English Opening, King's Indian Defense, and Ruy Lopez. Each opening is played twice with colors reversed. The runner records per-opening results, termination reasons, ply counts, opening FENs, and PGNs. Games that reach the move cap without a natural result are recorded as unfinished draws. This is a development regression sample, not an Elo rating or a reliable strength estimate.
