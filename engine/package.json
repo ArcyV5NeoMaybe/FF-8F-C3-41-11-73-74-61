@@ -1,11 +1,11 @@
 {
-  "name": "witty-alien-engine",
+  "name": "vortex-chess-engine",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "build": "esbuild src/uci-worker.js --bundle --format=esm --platform=browser --outfile=dist/witty-alien-engine.worker.js",
+    "build": "esbuild src/uci-worker.js --bundle --format=esm --platform=browser --outfile=dist/vortex-chess-engine.worker.js",
     "uci": "node src/uci.js"
   },
   "dependencies": {
