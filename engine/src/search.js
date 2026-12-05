@@ -5,7 +5,7 @@ const MATE = 100000;
 const INF = 110000;
 
 function keyOf(game) {
-  return game.fen().split(" ").slice(0, 4).join(" ");
+  return game.fen().split(" ").slice(0, 5).join(" ");
 }
 
 function evaluate(game) {
@@ -62,8 +62,12 @@ function quiescence(game, alpha, beta, ply, deadline, nodes) {
   const moves = game.moves({ verbose: true }).filter(m => inCheck || m.captured || m.promotion);
   for (const move of orderMoves(moves, null, null)) {
     game.move(move);
-    const score = -quiescence(game, -beta, -alpha, ply + 1, deadline, nodes);
-    game.undo();
+    let score;
+    try {
+      score = -quiescence(game, -beta, -alpha, ply + 1, deadline, nodes);
+    } finally {
+      game.undo();
+    }
     if (score >= beta) return beta;
     if (score > alpha) alpha = score;
   }
@@ -93,8 +97,12 @@ function negamax(game, depth, alpha, beta, ply, deadline, table, nodes) {
   let bestMove = null;
   for (const move of moves) {
     game.move(move);
-    const score = -negamax(game, depth - 1, -beta, -alpha, ply + 1, deadline, table, nodes);
-    game.undo();
+    let score;
+    try {
+      score = -negamax(game, depth - 1, -beta, -alpha, ply + 1, deadline, table, nodes);
+    } finally {
+      game.undo();
+    }
     if (score > best) {
       best = score;
       bestMove = moveKey(move);
@@ -131,8 +139,12 @@ export function searchPosition(fen, options = {}) {
       let alpha = -INF;
       for (const move of ordered) {
         game.move(move);
-        const score = -negamax(game, depth - 1, -INF, -alpha, 1, deadline, table, nodes);
-        game.undo();
+        let score;
+        try {
+          score = -negamax(game, depth - 1, -INF, -alpha, 1, deadline, table, nodes);
+        } finally {
+          game.undo();
+        }
         if (score > iterationScore) {
           iterationScore = score;
           iterationMove = moveKey(move);
