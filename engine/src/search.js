@@ -212,9 +212,15 @@ function negamax(game, depth, alpha, beta, ply, deadline, table, nodes, context)
   return best;
 }
 
+export function effectiveDepthForSkill(requestedDepth, skillLevel = 20) {
+  const depth = Math.max(1, Math.min(16, Math.floor(Number(requestedDepth) || 4)));
+  const skill = Math.max(0, Math.min(20, Math.floor(Number(skillLevel) || 0)));
+  return 1 + Math.round((skill / 20) * (depth - 1));
+}
+
 export function searchPosition(fen, options = {}) {
   const game = new Chess(fen);
-  const maxDepth = Math.max(1, Math.min(16, options.depth ?? 4));
+  const maxDepth = effectiveDepthForSkill(options.depth ?? 4, options.skillLevel ?? 20);
   const timeMs = Math.max(50, options.timeMs ?? 1500);
   const deadline = Date.now() + timeMs;
   const table = new Map();
