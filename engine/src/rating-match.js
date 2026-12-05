@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { writeFile } from "node:fs/promises";
 import readline from "node:readline";
 import { Chess } from "chess.js";
 import { searchPosition } from "./search.js";
@@ -83,6 +84,7 @@ const depth = numberArg("--depth", 4, 1, 12);
 const skillLevel = numberArg("--skill", 20, 0, 20);
 const maxPlies = numberArg("--max-plies", 160, 20, 300);
 const minRatedGames = numberArg("--min-rated-games", 30, 2, 200);
+const outputPath = arg("--output", "");
 let opponentArgs = [];
 try { opponentArgs = JSON.parse(arg("--opponent-args", "[]")); }
 catch { throw new Error("--opponent-args must be a JSON array, e.g. '[\"--uci\"]'"); }
@@ -149,7 +151,7 @@ try {
 }
 
 const performance = performanceRating(opponentElo, totals.score, gamesToPlay);
-console.log(JSON.stringify({
+const report = {
   opponent: { command, args: opponentArgs, declaredRating: opponentElo, ratingType: "user-supplied reference rating" },
   vortex: { skillLevel, depth, timeMsPerMove: 4000 },
   games: gamesToPlay,
@@ -158,5 +160,15 @@ console.log(JSON.stringify({
   provisionalPerformanceRating: performance,
   ratingStatus: gamesToPlay >= minRatedGames ? "provisional; not an official FIDE rating" : `insufficient sample; run at least ${minRatedGames} games`,
   records
-}, null, 2));
+};
+const reportJson = JSON.stringify(report, null, 2);
+if (outputPath) {
+  await writeFile(outputPath, reportJson + "\\n", "utf8");
+  console.log(`Private match results saved to ${outputPath}`);
+  console.log(`Vortex: ${totals.wins} wins, ${totals.draws} draws, ${totals.losses} losses`);
+  console.log(`Score: ${(totals.score / gamesToPlay * 100).toFixed(2)}%`);
+  console.log(`Provisional performance estimate: ${performance}`);
+} else {
+  console.log(reportJson);
+}
 console.log("This is an engine-vs-engine performance estimate only. It is not an official FIDE rating; opponent rating, engine settings, hardware, and time control affect the result.");
