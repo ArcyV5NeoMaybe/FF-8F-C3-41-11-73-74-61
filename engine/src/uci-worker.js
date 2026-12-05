@@ -3,7 +3,7 @@ import { searchPosition } from "./search.js";
 import { loadPolicy, scorePolicy } from "./policy.js";
 
 let fen = new Chess().fen();
-let usePolicy = true;
+let usePolicy = false;
 let policySession = null;
 let policyStatus = "not-loaded";
 let maxDepth = 6;
@@ -27,7 +27,7 @@ async function handle(command) {
   if (parts[0] === "uci") {
     send("id name Vortex Chess Engine 1.0");
     send("id author Vortex Engine Project");
-    send("option name UsePolicy type check default true");
+    send("option name UsePolicy type check default false");
     send("option name Depth type spin default 6 min 1 max 12");
     send("uciok");
   } else if (parts[0] === "isready") {
