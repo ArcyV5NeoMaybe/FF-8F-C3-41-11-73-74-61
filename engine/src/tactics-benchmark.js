@@ -58,7 +58,7 @@ const puzzles = [
     level: "Advanced",
     theme: "Discovered attack",
     fen: "4k3/8/2N5/1B3q2/8/8/8/4K3 w - - 0 1",
-    expectedMove: "c6e7",
+    expectedMove: "c6d4",
     verify(game, move) {
       return move.piece === "n" && game.isCheck() &&
         game.get("f5")?.type === "q" && game.isAttacked("f5", "w");
