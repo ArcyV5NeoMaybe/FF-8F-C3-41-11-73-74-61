@@ -27,6 +27,7 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm test
-      - run: npm run benchmark -- --depth 3 --time 500\n      - run: npm run tactics-benchmark -- --depth 3 --time 1000
+      - run: npm run benchmark -- --depth 3 --time 500
+      - run: npm run tactics-benchmark -- --depth 3 --time 1000
       - run: npm run match -- --games 2 --depth 2 --time 50 --max-plies 40
       - run: npm run build
