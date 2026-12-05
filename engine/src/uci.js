@@ -4,6 +4,7 @@ import { searchPosition } from "./search.js";
 
 let fen = new Chess().fen();
 let depth = 6;
+let skillLevel = 20;
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 
 for await (const line of rl) {
@@ -12,6 +13,7 @@ for await (const line of rl) {
     console.log("id name Vortex Chess Engine 1.0");
     console.log("id author Vortex Engine Project");
     console.log("option name Depth type spin default 6 min 1 max 12");
+    console.log("option name Skill Level type spin default 20 min 0 max 20");
     console.log("uciok");
   } else if (p[0] === "isready") console.log("readyok");
   else if (p[0] === "ucinewgame") fen = new Chess().fen();
@@ -28,11 +30,12 @@ for await (const line of rl) {
     }
   } else if (p[0] === "go") {
     const d = p.indexOf("depth");
-    const result = searchPosition(fen, { depth: d > -1 ? Number(p[d + 1]) : depth, timeMs: 4000 });
+    const result = searchPosition(fen, { depth: d > -1 ? Number(p[d + 1]) : depth, skillLevel, timeMs: 4000 });
     console.log(`info depth ${result.depth} nodes ${result.nodes} score cp ${Math.round(result.score)}`);
     console.log(`bestmove ${result.bestMove || "0000"}`);
   } else if (p[0] === "setoption") {
     const d = p.indexOf("value");
-    if (p.slice(0, d).join(" ").includes("Depth") && d > -1) depth = Math.max(1, Math.min(12, Number(p[d + 1]) || 6));
+    if (d > -1 && p.slice(0, d).join(" ").includes("Depth")) depth = Math.max(1, Math.min(12, Number(p[d + 1]) || 6));
+    if (d > -1 && p.slice(0, d).join(" ").includes("Skill Level")) skillLevel = Math.max(0, Math.min(20, Number(p[d + 1]) || 0));
   } else if (p[0] === "quit") process.exit(0);
 }
