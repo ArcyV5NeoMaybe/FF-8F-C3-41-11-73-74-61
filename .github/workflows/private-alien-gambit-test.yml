@@ -1,6 +1,13 @@
 name: Private Vortex Alien Gambit Test
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/private-alien-gambit-test.yml'
+      - 'engine/src/alien-gambit-match.js'
+      - 'engine/package.json'
   workflow_dispatch:
     inputs:
       games_per_scenario:
@@ -47,7 +54,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y stockfish
-          stockfish --version
+          STOCKFISH_PATH="$(command -v stockfish || echo /usr/games/stockfish)"
+          "$STOCKFISH_PATH" --version
       - name: Install Vortex dependencies
         run: npm install
       - name: Run Alien Gambit diagnostic
@@ -58,7 +66,8 @@ jobs:
           TIME_MS: ${{ inputs.time_ms }}
           OPPONENT_TIME_MS: ${{ inputs.opponent_time_ms }}
         run: |
-          npm run alien-gambit-test -- --opponent stockfish --games-per-scenario "$GAMES_PER_SCENARIO" --depth "$DEPTH" --skill "$SKILL" --time-ms "$TIME_MS" --opponent-time-ms "$OPPONENT_TIME_MS" --output "$RUNNER_TEMP/vortex-alien-gambit-report.json" > "$RUNNER_TEMP/alien-gambit-summary.json"
+          STOCKFISH_PATH="$(command -v stockfish || echo /usr/games/stockfish)"
+          npm run alien-gambit-test -- --opponent "$STOCKFISH_PATH" --games-per-scenario "$GAMES_PER_SCENARIO" --depth "$DEPTH" --skill "$SKILL" --time-ms "$TIME_MS" --opponent-time-ms "$OPPONENT_TIME_MS" --output "$RUNNER_TEMP/vortex-alien-gambit-report.json" > "$RUNNER_TEMP/alien-gambit-summary.json"
           cat "$RUNNER_TEMP/alien-gambit-summary.json"
       - name: Store private PGN and report
         uses: actions/upload-artifact@v4
