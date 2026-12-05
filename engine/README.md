@@ -9,22 +9,26 @@ Vortex Chess Engine (VCE) is an independent chess-engine project. It combines a 
 - Playing concept: develop Alien Gambit-oriented opening choices while adapting when an opponent does not follow the expected line.
 - Witty Alien R1 is the name of the existing policy model, not the engine itself.
 
-## Skill Level (0–20)
+## Skill Level (0–20) and FIDE Elo target
 
 The UCI adapters expose a configurable `Skill Level` option from 0 to 20 (default: 20). Lower levels reduce the maximum search depth for the selected position; level 0 searches at depth 1, while level 20 uses the full requested Depth. This is a simple strength-control mechanism, not Stockfish's calibrated playing-strength model.
 
 With the default `Depth=6`, the mapping is:
 
-| Skill Level | Effective search depth |
-|---:|---:|
-| 0–1 | 1 |
-| 2–5 | 2 |
-| 6–9 | 3 |
-| 10–13 | 4 |
-| 14–17 | 5 |
-| 18–20 | 6 |
+| Skill Level | Effective search depth | Measured FIDE Elo |
+|---:|---:|---:|
+| 0–1 | 1 | Not measured |
+| 2–5 | 2 | Not measured |
+| 6–9 | 3 | Not measured |
+| 10–13 | 4 | Not measured |
+| 14–17 | 5 | Not measured |
+| 18–20 | 6 | Not measured |
 
-**Elo rating:** Vortex has not yet been measured in a controlled match against rated reference engines or players. Therefore no honest Elo number can currently be assigned to any Skill Level, including 0 or 20. The levels above describe search settings only, not estimated ratings. Elo estimates can be added after a repeatable rating match test with enough games, balanced colors, and known-rated opponents.
+### Strength target: 2200 FIDE Elo
+
+The project's reference target is **2200 FIDE Elo**, matching Witty Alien (Volen Dyulgerov)'s reported peak FIDE rating and Candidate Master level. A Chess.com profile feature describes him as a CM with a FIDE rating of 2200; a 2026 report lists his rating at 2181. Sources: [Chess.com: Who is Witty Alien?](https://www.chess.com/blog/Tamara/who-is-witty-alien) and [Times of India, October 4, 2026](https://timesofindia.indiatimes.com/articleshow/134668742.cms).
+
+**Important:** 2200 is Vortex's long-term strength target, not its current rating and not a verified rating for Skill Level 20. No honest Elo number can yet be assigned to any Skill Level. Search depth does not convert directly to FIDE Elo. Each level must be tested in sufficiently large, color-balanced matches against opponents with established ratings before an Elo estimate can be published. The README will be updated with measured results when those tests exist.
 
 To set the level through UCI, send `setoption name Skill Level value 10`. You can also adjust the requested maximum depth with `setoption name Depth value 6`.
 
