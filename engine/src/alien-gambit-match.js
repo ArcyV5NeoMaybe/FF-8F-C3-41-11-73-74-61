@@ -36,7 +36,7 @@ const SCENARIOS = [
   },
   {
     name: "Black avoids ...h6 with 5...Nd7",
-    moves: ["e4", "c6", "d4", "d5", "Nd2", "dxe4", "Nxe4", "Nf6", "Ng5", "Nd7"],
+    moves: ["e4", "c6", "d4", "d5", "Nd2", "dxe4", "Nxe4", "Nf6", "Ng5", "Nbd7"],
     expectsSacrifice: false
   },
   {
