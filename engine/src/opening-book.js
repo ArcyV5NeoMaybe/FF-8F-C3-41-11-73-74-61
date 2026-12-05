@@ -1,6 +1,5 @@
 const ALIEN_GAMBIT_POSITIONS = new Set([
-  "rnbqkb1r/ppp1ppp1/2p2n1p/6N1/3P4/8/PPP2PPP/RNBQKBNR w KQkq -",
-  "rnbqkb1r/ppp1ppp1/2p2n1p/6N1/8/8/PPP2PPP/RNBQKBNR w KQkq -"
+  "rnbqkb1r/ppp1ppp1/2p2n1p/6N1/3P4/8/PPP2PPP/RNBQKBNR w KQkq -"
 ]);
 
 export function getAlienGambitBookMove(fen, legalMoves = []) {
