@@ -22,6 +22,49 @@ const puzzles = [
     }
   },
   {
+    name: "Knight fork: check the king and attack the queen",
+    level: "Intermediate",
+    theme: "Fork",
+    fen: "q3k3/8/8/1N6/8/8/8/4K3 w - - 0 1",
+    expectedMove: "b5c7",
+    verify(game, move) {
+      return move.piece === "n" && game.isCheck() &&
+        game.get("a8")?.type === "q" && game.isAttacked("a8", "w");
+    }
+  },
+  {
+    name: "Exploit the pinned knight",
+    level: "Intermediate",
+    theme: "Pin",
+    fen: "4k3/4n3/8/8/8/8/4Q3/4R1K1 w - - 0 1",
+    expectedMove: "e2e7",
+    verify(game, move) {
+      return move.piece === "q" && move.captured === "n" && game.isCheck();
+    }
+  },
+  {
+    name: "Skewer the king and queen",
+    level: "Advanced",
+    theme: "Skewer",
+    fen: "6q1/5k2/8/8/8/3B4/8/4K3 w - - 0 1",
+    expectedMove: "d3c4",
+    verify(game, move) {
+      return move.piece === "b" && game.isCheck() &&
+        game.get("g8")?.type === "q" && game.get("c4")?.type === "b";
+    }
+  },
+  {
+    name: "Discovered check with a knight attack",
+    level: "Advanced",
+    theme: "Discovered attack",
+    fen: "4k3/8/2N5/1B3q2/8/8/8/4K3 w - - 0 1",
+    expectedMove: "c6e7",
+    verify(game, move) {
+      return move.piece === "n" && game.isCheck() &&
+        game.get("f5")?.type === "q" && game.isAttacked("f5", "w");
+    }
+  },
+  {
     name: "Promote the passed pawn",
     level: "Intermediate",
     theme: "Promotion",
@@ -34,7 +77,7 @@ const puzzles = [
   {
     name: "Capture the checking rook",
     level: "Advanced",
-    theme: "King safety",
+    theme: "Defensive move",
     fen: "4k3/8/8/8/8/8/4r3/4K3 w - - 0 1",
     expectedMove: "e1e2",
     verify(game, move) {
@@ -60,8 +103,8 @@ for (const puzzle of puzzles) {
   const started = performance.now();
   const result = searchPosition(puzzle.fen, { depth, timeMs });
   const elapsedMs = Math.round(performance.now() - started);
+  const uci = result.bestMove;
   let move = null;
-  let uci = result.bestMove;
 
   if (uci) {
     move = game.move({
@@ -99,6 +142,6 @@ for (const level of ["Beginner", "Intermediate", "Advanced"]) {
 
 const passedCount = rows.filter(row => row.passed).length;
 console.log(`Tactical score: ${passedCount}/${rows.length}`);
-console.log("This small fixed suite checks selected tactical patterns; it is not an Elo rating or a comprehensive puzzle rating.");
+console.log("This fixed tactical suite checks selected motifs; its score is not an Elo rating or a comprehensive puzzle rating.");
 
 if (passedCount !== rows.length) process.exitCode = 1;
