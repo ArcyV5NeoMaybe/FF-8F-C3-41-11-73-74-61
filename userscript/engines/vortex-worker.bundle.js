@@ -3486,7 +3486,7 @@
 
   // src/opening-book.js
   var ALIEN_GAMBIT_POSITIONS = /* @__PURE__ */ new Set([
-    "rnbqkb1r/ppp1ppp1/2p2n1p/6N1/3P4/8/PPP2PPP/RNBQKBNR w KQkq -"
+    "rnbqkb1r/pp2ppp1/2p2n1p/6N1/3P4/8/PPP2PPP/R1BQKBNR w KQkq -"
   ]);
   function getAlienGambitBookMove(fen2, legalMoves = []) {
     const position = fen2.split(" ").slice(0, 4).join(" ");
