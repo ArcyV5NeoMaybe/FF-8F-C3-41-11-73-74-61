@@ -1,0 +1,69 @@
+name: Private Vortex Alien Gambit Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      games_per_scenario:
+        description: Repeats for each prepared opening branch
+        required: true
+        default: "1"
+        type: string
+      depth:
+        description: Vortex requested search depth
+        required: true
+        default: "6"
+        type: string
+      skill:
+        description: Vortex Skill Level (0-20)
+        required: true
+        default: "20"
+        type: string
+      time_ms:
+        description: Vortex time per move in milliseconds
+        required: true
+        default: "1000"
+        type: string
+      opponent_time_ms:
+        description: Stockfish time per move in milliseconds
+        required: true
+        default: "1000"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  alien-gambit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Stockfish
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y stockfish
+          stockfish --version
+      - name: Install Vortex dependencies
+        run: npm install
+      - name: Run Alien Gambit diagnostic
+        env:
+          GAMES_PER_SCENARIO: ${{ inputs.games_per_scenario }}
+          DEPTH: ${{ inputs.depth }}
+          SKILL: ${{ inputs.skill }}
+          TIME_MS: ${{ inputs.time_ms }}
+          OPPONENT_TIME_MS: ${{ inputs.opponent_time_ms }}
+        run: |
+          npm run alien-gambit-test -- --opponent stockfish --games-per-scenario "$GAMES_PER_SCENARIO" --depth "$DEPTH" --skill "$SKILL" --time-ms "$TIME_MS" --opponent-time-ms "$OPPONENT_TIME_MS" --output "$RUNNER_TEMP/vortex-alien-gambit-report.json" > "$RUNNER_TEMP/alien-gambit-summary.json"
+          cat "$RUNNER_TEMP/alien-gambit-summary.json"
+      - name: Store private PGN and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-vortex-alien-gambit-${{ github.run_id }}
+          path: ${{ runner.temp }}/vortex-alien-gambit-report.json
+          if-no-files-found: error
+          retention-days: 7
