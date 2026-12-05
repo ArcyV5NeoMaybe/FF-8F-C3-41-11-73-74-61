@@ -3,7 +3,7 @@ name: Vortex Chess Engine CI
 on:
   push:
     branches:
-      - witty-alien-engine-r1
+      - vortex-engine-r1
     paths:
       - "engine/**"
       - ".github/workflows/witty-alien-engine.yml"
