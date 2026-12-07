@@ -2035,15 +2035,12 @@ if (typeof __factory !== "function")
                 const complete = depthBuckets.find(bucket => bucket.candidates.length >= state.drawFishExpectedLines);
                 const selectedBucket = complete || depthBuckets.sort((a, b) => b.candidates.length - a.candidates.length || b.depth - a.depth)[0];
                 const ranked = selectedBucket ? selectedBucket.candidates : [];
-                const hasWdl = candidate => candidate.winRate !== null && candidate.drawRate !== null && candidate.lossRate !== null;
+                const hasWdl = candidate => candidate.drawRate !== null;
                 const anyWdl = ranked.some(hasWdl);
                 ranked.sort((a, b) => {
                     if (anyWdl && hasWdl(a) !== hasWdl(b)) return hasWdl(a) ? -1 : 1;
-                    if (hasWdl(a) && hasWdl(b)) {
-                        if (a.drawRate !== b.drawRate) return b.drawRate - a.drawRate;
-                        if (a.winRate !== b.winRate) return a.winRate - b.winRate;
-                        if (a.lossRate !== b.lossRate) return a.lossRate - b.lossRate;
-                    }
+                    if (hasWdl(a) && hasWdl(b) && a.drawRate !== b.drawRate)
+                        return b.drawRate - a.drawRate;
                     return Math.abs(a.score) - Math.abs(b.score);
                 });
                 const choice = ranked[0] || null;
