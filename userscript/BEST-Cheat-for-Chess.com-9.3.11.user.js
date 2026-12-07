@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          BEST Chess.com Analysis (Stockfish + Drawfish + Patricia + Human Magnus + Witty Alien + Vortex)
 // @namespace     http://tampermonkey.net/
-// @version       9.3.17
+// @version       9.3.18
 // @description   Chess.com analysis userscript with Stockfish, Drawfish, Patricia, Human Magnus R4, Witty Alien, and Vortex 1.0.
 // @author        Ech0
 // @copyright     2025, Ech0
@@ -1858,8 +1858,8 @@ if (typeof __factory !== "function")
             cmds.push(`setoption name MultiPV value ${multiPV}`);
             cmds.push(`position fen ${fen}`);
             cmds.push(`go movetime ${DRAWFISH_RANK_MOVETIME_MS}`);
-            state.lastPayload = `DrawFish: rank ${multiPV} legal moves by draw probability\n${cmds.join("\n")}`;
-            state.ui.liveOutput.innerHTML = `🤝 DrawFish is comparing ${multiPV} legal moves: maximize draw chance, avoid losses, and prefer evaluations near 0.00...`;
+            state.lastPayload = `DrawFish: rank ${multiPV} legal moves by draw probability; winning is not the objective\n${cmds.join("\n")}`;
+            state.ui.liveOutput.innerHTML = `🤝 DrawFish is comparing ${multiPV} legal moves: maximize draw chance first; do not seek wins.`;
         } else {
             cmds.push("setoption name MultiPV value 1");
             cmds.push(`position fen ${fen}`);
@@ -1943,6 +1943,7 @@ if (typeof __factory !== "function")
                     score,
                     rawScore,
                     type,
+                    winRate: wdlMatch ? Number(wdlMatch[1]) : null,
                     drawRate: wdlMatch ? Number(wdlMatch[2]) : null,
                     lossRate: wdlMatch ? Number(wdlMatch[3]) : null,
                     depth
@@ -2034,11 +2035,15 @@ if (typeof __factory !== "function")
                 const complete = depthBuckets.find(bucket => bucket.candidates.length >= state.drawFishExpectedLines);
                 const selectedBucket = complete || depthBuckets.sort((a, b) => b.candidates.length - a.candidates.length || b.depth - a.depth)[0];
                 const ranked = selectedBucket ? selectedBucket.candidates : [];
+                const hasWdl = candidate => candidate.winRate !== null && candidate.drawRate !== null && candidate.lossRate !== null;
+                const anyWdl = ranked.some(hasWdl);
                 ranked.sort((a, b) => {
-                    if (a.drawRate !== null && b.drawRate !== null && a.drawRate !== b.drawRate)
-                        return b.drawRate - a.drawRate;
-                    if (a.lossRate !== null && b.lossRate !== null && a.lossRate !== b.lossRate)
-                        return a.lossRate - b.lossRate;
+                    if (anyWdl && hasWdl(a) !== hasWdl(b)) return hasWdl(a) ? -1 : 1;
+                    if (hasWdl(a) && hasWdl(b)) {
+                        if (a.drawRate !== b.drawRate) return b.drawRate - a.drawRate;
+                        if (a.winRate !== b.winRate) return a.winRate - b.winRate;
+                        if (a.lossRate !== b.lossRate) return a.lossRate - b.lossRate;
+                    }
                     return Math.abs(a.score) - Math.abs(b.score);
                 });
                 const choice = ranked[0] || null;
@@ -2319,7 +2324,7 @@ if (typeof __factory !== "function")
             } else {
                 const fmtLabel = m.format === "inline" ? "Bundled JavaScript Worker" : m.format === "asmjs" ? "asm.js — single JS file (no WASM)" : m.format === "emscripten" ? "Emscripten WASM + UCI Worker" : "WASM + JS (unpkg)";
                 const caps = m.drawFishStrategy
-                    ? ["Stockfish 18 NNUE", "MultiPV all legal moves", "Select evaluation nearest 0.00"]
+                    ? ["Stockfish 18 NNUE", "Maximize draw WDL", "Avoid win-seeking when draw chances tie", "Avoid losses after draw priority"]
                     : [
                     m.hasNNUE         ? "NNUE" : "HCE (classical eval)",
                     m.hasSkillLevel   ? "Skill Level" : null,
