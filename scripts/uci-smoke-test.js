@@ -3,7 +3,7 @@ const path = require("node:path");
 
 async function main() {
     const engine = process.argv[2];
-    if (!["drawfish", "patricia", "patricia-5", "patricia-4", "patricia-3.1"].includes(engine)) {
+    if (!["drawfish", "patricia", "patricia-5", "patricia-4", "patricia-3.1", "addicted-caro-kann"].includes(engine)) {
         throw new Error("Usage: node scripts/uci-smoke-test.js drawfish|patricia");
     }
 
@@ -12,13 +12,14 @@ async function main() {
     const wasmPath = path.join(root, "dist", engine + ".wasm");
     const outputs = [];
     const isPatricia = engine.startsWith("patricia");
+    const isCaroKann = engine === "addicted-caro-kann";
     const skillOption = isPatricia ? "Skill_Level" : "Skill Level";
     const isLegacyPatricia = ["patricia-5", "patricia-4", "patricia-3.1"].includes(engine);
     const commands = [
         "uci",
         "setoption name Hash value 16",
-        ...(isLegacyPatricia ? [] : ["setoption name " + (isPatricia ? "Move_Overhead" : "Move Overhead") + " value 40"]),
-        "setoption name " + skillOption + " value " + (engine === "patricia" ? "21" : "20"),
+        ...((isLegacyPatricia || isCaroKann) ? [] : ["setoption name " + (isPatricia ? "Move_Overhead" : "Move Overhead") + " value 40"]),
+        "setoption name " + skillOption + " value " + (engine === "patricia" ? "21" : isCaroKann ? "9" : "20"),
         "ucinewgame",
         "isready",
         "position startpos",
