@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name          BEST Chess.com Analysis (Stockfish + Drawfish + Patricia + Human Magnus + Witty Alien + Vortex)
+// @name          BEST Chess.com Analysis (Stockfish + Drawfish + Patricia + Human Magnus + Witty Alien + Vortex + Addicted Caro Kann)
 // @namespace     http://tampermonkey.net/
-// @version       9.3.18
-// @description   Chess.com analysis userscript with Stockfish, Drawfish, Patricia, Human Magnus R4, Witty Alien, and Vortex 1.0.
+// @version       9.3.19
+// @description   Chess.com analysis userscript with Stockfish, Drawfish, Patricia, Human Magnus R4, Witty Alien, Vortex 1.0, and Addicted Caro Kann.
 // @author        Ech0
 // @copyright     2025, Ech0
 // @license       MIT
@@ -308,6 +308,28 @@
             hasContempt: false,
             hasMinThink: false,
             defaults: { skillLevel: 20 },
+        },
+        {
+            id: "addicted_caro_kann",
+            label: "Addicted Caro Kann — Caro-Kann Specialist (max target 2200)",
+            format: "emscripten",
+            factoryName: "createAddictedCaroKann",
+            jsUrl: "https://raw.githubusercontent.com/ArcyV5NeoMaybe/FF-8F-C3-41-11-73-74-61/main/dist/addicted-caro-kann.js",
+            wasmUrl: "https://raw.githubusercontent.com/ArcyV5NeoMaybe/FF-8F-C3-41-11-73-74-61/main/dist/addicted-caro-kann.wasm",
+            cacheKey: "addicted_caro_kann_1",
+            maxDepth: 64,
+            hasHash: true,
+            hasMoveOverhead: false,
+            hasSlowMover: false,
+            hasSkillLevel: true,
+            skillOptionName: "Skill Level",
+            skillMin: 1,
+            skillMax: 9,
+            hasNNUE: false,
+            hasWDL: false,
+            hasContempt: false,
+            hasMinThink: false,
+            defaults: { hashMB: 64, skillLevel: 9 },
         },
     ];
 
@@ -2258,7 +2280,7 @@ if (typeof __factory !== "function")
         const skillLabel = document.querySelector("#rowSkillLevel label");
         if (skillLabel) skillLabel.textContent = `Skill Level (${skillMin}–${skillMax})`;
         const skillHint = byId("localSkillHint");
-        if (skillHint) skillHint.textContent = `${skillMax} = full strength. Lower values intentionally weaken play.`;
+        if (skillHint) skillHint.textContent = m.id === "addicted_caro_kann" ? "Skill 1–9; level 9 has a 2200 Elo target (not a measured rating)." : `${skillMax} = full strength. Lower values intentionally weaken play.`;
         chk("localLimitStrength", settings.localLimitStrength);
         set("localElo",           settings.localElo);
         chk("localShowWDL",       settings.localShowWDL);
