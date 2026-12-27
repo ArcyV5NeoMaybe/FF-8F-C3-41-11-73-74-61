@@ -13,6 +13,15 @@ Run **Actions → Build chess engines (WASM) → Run workflow**. The workflow fe
 
 Patricia embeds its three NNUE network files in the Emscripten virtual filesystem. The worker adapter batches UCI commands into synchronous Emscripten stdin. It starts a fresh engine instance for each bounded `go` search, then returns the engine output through `postMessage`.
 
+
+## Addicted Caro Kann
+
+- Source: `engines/addicted-caro-kann/source.cpp.gz.b64` (gzip-compressed C++ source; the WASM workflow expands it before compiling).
+- Browser build: `dist/addicted-caro-kann.js` and `dist/addicted-caro-kann.wasm`.
+- Userscript engine name: **Addicted Caro Kann — Caro-Kann Specialist**.
+- Skill Level range: **1–9**. Level 9 is the maximum and carries a **2200 Elo target**, not a measured or independently verified rating. The source's lower-level Elo values are also target estimates.
+- Includes a Caro-Kann opening book and general UCI search outside book lines.
+
 ## Browser requirements
 
 Both browser builds are single-threaded and do not require `SharedArrayBuffer`, COOP, COEP, or cross-origin isolation. Searches run synchronously inside the engine worker, so a `stop` command is handled after the current bounded search completes. Each `go` starts a fresh engine instance, so the transposition table does not persist between moves.
