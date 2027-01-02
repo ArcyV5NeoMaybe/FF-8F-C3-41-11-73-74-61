@@ -64,10 +64,10 @@ jobs:
           echo "=== UCI/search implementation ==="
           sed -n '300,590p' /tmp/addicted-caro-kann/engine.cpp
           sed -n '760,870p' /tmp/addicted-caro-kann/engine.cpp
-          echo "=== Native debug build ==="
+          echo "=== Native debug build (exact smoke-test command sequence) ==="
           g++ /tmp/addicted-caro-kann/engine.cpp -g -O0 -std=c++17 -o /tmp/addicted-caro-kann/native-debug
           set +e
-          { printf 'uci\nsetoption name Hash value 16\nsetoption name OwnBook value false\nisready\nposition startpos\ngo depth 2\n'; sleep 2; printf 'quit\n'; } | timeout 10s /tmp/addicted-caro-kann/native-debug > /tmp/addicted-caro-kann/native.out 2>&1
+          { printf 'uci\nsetoption name Hash value 16\nsetoption name OwnBook value false\nsetoption name Skill Level value 9\nucinewgame\nisready\nposition startpos\ngo depth 2\n'; sleep 2; printf 'quit\n'; } | timeout 10s /tmp/addicted-caro-kann/native-debug > /tmp/addicted-caro-kann/native.out 2>&1
           code=$?
           echo "NATIVE DEBUG EXIT: $code"
           cat /tmp/addicted-caro-kann/native.out
