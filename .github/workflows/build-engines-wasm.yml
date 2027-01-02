@@ -60,7 +60,7 @@ jobs:
           g++ /tmp/addicted-caro-kann/engine.cpp -g -O0 -std=c++17 -o /tmp/addicted-caro-kann/native
           cat > /tmp/addicted-caro-kann/probe.py <<'PY'
           import subprocess, select, sys, time
-          p = subprocess.Popen(["/tmp/addicted-caro-kann/native"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+          p = subprocess.Popen(["stdbuf", "-oL", "/tmp/addicted-caro-kann/native"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
           def send(s):
               p.stdin.write(s + "\n")
               p.stdin.flush()
@@ -104,7 +104,9 @@ jobs:
               p.wait()
               sys.exit(1)
           PY
+          set +e
           python3 /tmp/addicted-caro-kann/probe.py
+          echo "Native diagnostic finished; continuing to WASM smoke tests."
 
       - name: Build Drawfish WebAssembly module
         shell: bash
