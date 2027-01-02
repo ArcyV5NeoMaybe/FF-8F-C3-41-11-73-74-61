@@ -18,6 +18,7 @@ async function main() {
     const commands = [
         "uci",
         "setoption name Hash value 16",
+        ...(isCaroKann ? ["setoption name OwnBook value false"] : []),
         ...((isLegacyPatricia || isCaroKann) ? [] : ["setoption name " + (isPatricia ? "Move_Overhead" : "Move Overhead") + " value 40"]),
         "setoption name " + skillOption + " value " + (engine === "patricia" ? "21" : isCaroKann ? "9" : "20"),
         "ucinewgame",
