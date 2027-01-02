@@ -47,7 +47,7 @@ jobs:
           mkdir -p dist /tmp/addicted-caro-kann
           base64 -d engines/addicted-caro-kann/source.cpp.gz.b64 | gzip -dc > /tmp/addicted-caro-kann/engine.cpp
           em++ /tmp/addicted-caro-kann/engine.cpp \
-            -O3 -DNDEBUG -std=c++17 \
+            -O2 -std=c++17 -sASSERTIONS=2 -sSTACK_OVERFLOW_CHECK=2 \
             -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createAddictedCaroKann \
             -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8388608 \
             -sEXPORTED_RUNTIME_METHODS=callMain -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0 \
