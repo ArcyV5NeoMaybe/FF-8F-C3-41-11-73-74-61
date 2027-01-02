@@ -400,11 +400,26 @@ void uci(ThreadInfo &thread_info, Position &position) {
       }
       thread_info.max_nodes_searched = UINT64_MAX / 2;
       thread_info.max_iter_depth = MaxSearchDepth;
+      thread_info.search_moves.clear();
+      bool reading_moves = false;
 
       int color = position.color, time = INT32_MAX, increment = 0;
       std::string token;
       while (input_stream >> token) {
-        if (token == "infinite") {
+        if (token == "searchmoves") {
+          reading_moves = true;
+        } else if (reading_moves && token.size() >= 4 && token.size() <= 5 &&
+                  token[0] >= 'a' && token[0] <= 'h' &&
+                  token[1] >= '1' && token[1] <= '8' &&
+                  token[2] >= 'a' && token[2] <= 'h' &&
+                  token[3] >= '1' && token[3] <= '8') {
+          Move m = uci_to_internal(position, token);
+          std::array<Move, ListSize> legal;
+          int n = legal_movegen(position, legal);
+          if (std::find(legal.begin(), legal.begin() + n, m) != legal.begin() + n) {
+            thread_info.search_moves.push_back(m);
+          }
+        } else if (token == "infinite") {
           ;
         } else if (token == "wtime" && color == Colors::White) {
           input_stream >> time;
@@ -433,9 +448,14 @@ void uci(ThreadInfo &thread_info, Position &position) {
 
       // Calculate time allotted to search
 
-      time = std::max(2, time - thread_data.move_overhead);
-      thread_info.max_time = time * 8 / 10;
-      thread_info.opt_time = (time / 20 + increment) * 6 / 10;
+      if (time == INT32_MAX) {
+        thread_info.max_time = INT32_MAX / 2;
+        thread_info.opt_time = INT32_MAX / 2;
+      } else {
+        time = std::max(2, time - thread_data.move_overhead);
+        thread_info.max_time = static_cast<int64_t>(time) * 8 / 10;
+        thread_info.opt_time = (time / 20 + increment) * 6 / 10;
+      }
 
     run:
       run_thread(position, thread_info, s);

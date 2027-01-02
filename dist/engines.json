@@ -7,6 +7,14 @@
     "factory": "createDrawfish",
     "requiresSharedArrayBuffer": false
   },
+  "addicted-caro-kann": {
+    "name": "Addicted Caro Kann",
+    "ratingTargetMax": 2200,
+    "skillLevelMax": 9,
+    "format": "emscripten-wasm-uci-worker",
+    "factory": "createAddictedCaroKann",
+    "requiresSharedArrayBuffer": false
+  },
   "patricia": {
     "name": "Patricia 5.1",
     "upstream": "https://github.com/Adam-Kulju/Patricia",
