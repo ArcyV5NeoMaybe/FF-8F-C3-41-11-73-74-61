@@ -53,60 +53,31 @@ jobs:
             -sEXPORTED_RUNTIME_METHODS=callMain -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0 \
             -o dist/addicted-caro-kann.js
 
-      - name: Diagnose Addicted Caro Kann native search crash
+      - name: Inspect Addicted Caro Kann abort paths
         shell: bash
         run: |
           base64 -d engines/addicted-caro-kann/source.cpp.gz.b64 | gzip -dc > /tmp/addicted-caro-kann/engine.cpp
-          g++ /tmp/addicted-caro-kann/engine.cpp -g -O0 -std=c++17 -o /tmp/addicted-caro-kann/native
-          cat > /tmp/addicted-caro-kann/probe.py <<'PY'
-          import subprocess, select, sys, time
-          p = subprocess.Popen(["stdbuf", "-oL", "/tmp/addicted-caro-kann/native"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
-          def send(s):
-              p.stdin.write(s + "\n")
-              p.stdin.flush()
-          def wait_for(token, seconds):
-              deadline = time.monotonic() + seconds
-              while time.monotonic() < deadline:
-                  ready, _, _ = select.select([p.stdout], [], [], max(0, deadline - time.monotonic()))
-                  if not ready:
-                      break
-                  line = p.stdout.readline()
-                  if not line:
-                      break
-                  print("NATIVE:", line.rstrip(), flush=True)
-                  if token in line:
-                      return True
-              print("DID NOT SEE:", token, flush=True)
-              return False
-          try:
-              send("uci")
-              if not wait_for("uciok", 10):
-                  raise RuntimeError("UCI handshake timed out")
-              send("setoption name Hash value 16")
-              send("setoption name OwnBook value false")
-              send("setoption name Skill Level value 9")
-              send("ucinewgame")
-              send("isready")
-              if not wait_for("readyok", 10):
-                  raise RuntimeError("isready timed out")
-              send("position startpos")
-              send("go depth 2")
-              if not wait_for("bestmove", 20):
-                  raise RuntimeError("Search did not return bestmove")
-              send("quit")
-              p.wait(timeout=5)
-              print("NATIVE EXIT:", p.returncode, flush=True)
-              if p.returncode != 0:
-                  sys.exit(p.returncode)
-          except Exception as exc:
-              print("NATIVE PROBE ERROR:", repr(exc), flush=True)
-              p.kill()
-              p.wait()
-              sys.exit(1)
-          PY
+          echo "=== Abort/assert/termination sites ==="
+          grep -nE 'abort\\(|assert\\(|__assert_fail|terminate\\(|__builtin_trap|exit\\(|std::cin|getline|uciok|bestmove|OwnBook|book|ifstream|fopen' /tmp/addicted-caro-kann/engine.cpp | head -240 || true
+          echo "=== Search and UCI source context ==="
+          grep -nE 'void (search|Search|uci|UCI)|go |bestmove|uciok|isready|position' /tmp/addicted-caro-kann/engine.cpp | head -160 || true
+          echo "=== Native sanitizer build ==="
+          g++ /tmp/addicted-caro-kann/engine.cpp -g -O1 -std=c++17 -fsanitize=address,undefined -fno-omit-frame-pointer -o /tmp/addicted-caro-kann/native-asan
+          cat > /tmp/addicted-caro-kann/input.txt <<'EOF'
+          uci
+          setoption name Hash value 16
+          setoption name OwnBook value false
+          isready
+          position startpos
+          go depth 2
+          EOF
           set +e
-          python3 /tmp/addicted-caro-kann/probe.py
-          echo "Native diagnostic finished; continuing to WASM smoke tests."
+          timeout 20s stdbuf -oL -eL /tmp/addicted-caro-kann/native-asan < /tmp/addicted-caro-kann/input.txt > /tmp/addicted-caro-kann/native.out 2>&1
+          code=$?
+          echo "NATIVE ASAN EXIT: $code"
+          cat /tmp/addicted-caro-kann/native.out
+          echo "=== Source file size ==="
+          wc -l -c /tmp/addicted-caro-kann/engine.cpp
 
       - name: Build Drawfish WebAssembly module
         shell: bash
