@@ -46,6 +46,22 @@ jobs:
         run: |
           mkdir -p dist /tmp/addicted-caro-kann
           base64 -d engines/addicted-caro-kann/source.cpp.gz.b64 | gzip -dc > /tmp/addicted-caro-kann/engine.cpp
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("/tmp/addicted-caro-kann/engine.cpp")
+          s = p.read_text()
+          old = "            if (level() < 8 && !infinite) worker = thread(thinkWeak, pos, cref(LEVELS[level()]));\n            else worker = thread(think, pos, depth);"
+          new = """            #ifdef __EMSCRIPTEN__
+                      if (level() < 8 && !infinite) thinkWeak(pos, cref(LEVELS[level()]));
+                      else think(pos, depth);
+            #else
+                      if (level() < 8 && !infinite) worker = thread(thinkWeak, pos, cref(LEVELS[level()]));
+                      else worker = thread(think, pos, depth);
+            #endif"""
+          if s.count(old) != 1:
+              raise SystemExit("Expected one UCI search dispatch; found %d" % s.count(old))
+          p.write_text(s.replace(old, new))
+          PY
           em++ /tmp/addicted-caro-kann/engine.cpp \
             -O2 -std=c++17 -sASSERTIONS=2 -sSTACK_OVERFLOW_CHECK=2 \
             -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=createAddictedCaroKann \
