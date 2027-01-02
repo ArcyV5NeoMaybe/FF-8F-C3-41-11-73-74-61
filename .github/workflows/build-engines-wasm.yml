@@ -53,6 +53,28 @@ jobs:
             -sEXPORTED_RUNTIME_METHODS=callMain -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0 \
             -o dist/addicted-caro-kann.js
 
+      - name: Diagnose Addicted Caro Kann native search crash
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gdb
+          base64 -d engines/addicted-caro-kann/source.cpp.gz.b64 | gzip -dc > /tmp/addicted-caro-kann/engine.cpp
+          g++ /tmp/addicted-caro-kann/engine.cpp -g -O0 -std=c++17 -o /tmp/addicted-caro-kann/native
+          cat > /tmp/addicted-caro-kann/uci.txt <<'EOF'
+          uci
+          setoption name Hash value 16
+          setoption name OwnBook value false
+          setoption name Skill Level value 9
+          ucinewgame
+          isready
+          position startpos
+          go depth 2
+          quit
+          EOF
+          set +e
+          timeout 20s gdb -q -batch -ex "run < /tmp/addicted-caro-kann/uci.txt" -ex "bt full" --args /tmp/addicted-caro-kann/native
+          true
+
       - name: Build Drawfish WebAssembly module
         shell: bash
         run: |
