@@ -61,12 +61,15 @@ jobs:
           grep -nE 'abort\(|assert\(|__assert_fail|terminate\(|__builtin_trap|exit\(|std::cin|getline|uciok|bestmove|OwnBook|book|ifstream|fopen' /tmp/addicted-caro-kann/engine.cpp | head -240 || true
           echo "=== Search and UCI source context ==="
           grep -nE 'void (search|Search|uci|UCI)|go |bestmove|uciok|isready|position' /tmp/addicted-caro-kann/engine.cpp | head -160 || true
-          echo "=== Native sanitizer build ==="
-          g++ /tmp/addicted-caro-kann/engine.cpp -g -O1 -std=c++17 -fsanitize=address,undefined -fno-omit-frame-pointer -o /tmp/addicted-caro-kann/native-asan
+          echo "=== UCI/search implementation ==="
+          sed -n '300,590p' /tmp/addicted-caro-kann/engine.cpp
+          sed -n '760,870p' /tmp/addicted-caro-kann/engine.cpp
+          echo "=== Native debug build ==="
+          g++ /tmp/addicted-caro-kann/engine.cpp -g -O0 -std=c++17 -o /tmp/addicted-caro-kann/native-debug
           set +e
-          { printf 'uci\nsetoption name Hash value 16\nsetoption name OwnBook value false\nisready\nposition startpos\ngo depth 2\n'; sleep 3; printf 'quit\n'; } | timeout 12s stdbuf -oL -eL /tmp/addicted-caro-kann/native-asan > /tmp/addicted-caro-kann/native.out 2>&1
+          { printf 'uci\nsetoption name Hash value 16\nsetoption name OwnBook value false\nisready\nposition startpos\ngo depth 2\n'; sleep 2; printf 'quit\n'; } | timeout 10s /tmp/addicted-caro-kann/native-debug > /tmp/addicted-caro-kann/native.out 2>&1
           code=$?
-          echo "NATIVE ASAN EXIT: $code"
+          echo "NATIVE DEBUG EXIT: $code"
           cat /tmp/addicted-caro-kann/native.out
           echo "=== Source file size ==="
           wc -l -c /tmp/addicted-caro-kann/engine.cpp
